@@ -77,10 +77,10 @@ async def update_user_profile(user_id: int, user_data: dict):
             user_id
         )
         if not result:
-            raise Exception("User not found")
+            raise LookupError("User not found")
         return dict(result)
-    except Exception as e:
-        raise Exception(f"Failed to update user: {str(e)}")
+    # asyncpg errors are passed on unchanged: their text contains the whole row
+    # (password hash, share link), so the API maps them to safe messages by type.
     finally:
         await conn.close()
 
@@ -107,8 +107,8 @@ async def save_completed_courses(user_id: int, courses: list):
                 course['credits'], 
                 course['completion_date']
                 )
-    except Exception as e:
-        raise Exception(f"Failed to save completed courses: {str(e)}")
+    # Errors are passed on unchanged: their text can contain course details,
+    # so the API logs only the error type and returns a fixed message.
     finally:
         await conn.close()
 

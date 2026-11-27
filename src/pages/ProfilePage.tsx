@@ -4,7 +4,9 @@ import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../services/api';
 
-const COURSE_LINK_REGEX = /^https:\/\/opintopolku\.fi\/koski\/opinnot\/[\w-]+$/;
+// Share links are .../koski/opinnot/<secret>; newer ones add a category first,
+// e.g. .../koski/opinnot/aktiiviset-ja-paattyneet-opinnot/<secret>. The backend uses the last part.
+const COURSE_LINK_REGEX = /^https:\/\/opintopolku\.fi\/koski\/opinnot\/(?:[\w-]+\/)?[\w-]+$/;
 
 const ProfilePage = () => {
   const { user, updateUser, logout } = useAuthStore();
@@ -44,7 +46,10 @@ const ProfilePage = () => {
     setIsSuccess(false);
     setIsLoading(true);
 
-    if (!validateCourseLink(profile.courseLink)) {
+    // Pasted links often carry a trailing slash or spaces
+    const courseLink = profile.courseLink.trim().replace(/\/+$/, '');
+
+    if (!validateCourseLink(courseLink)) {
       setError('Please enter a valid Opintopolku URL (https://opintopolku.fi/koski/opinnot/...)');
       setIsLoading(false);
       return;
@@ -56,7 +61,7 @@ const ProfilePage = () => {
       const updatedUser = await auth.updateProfile(user.id, {
         name: profile.name,
         email: profile.email,
-        courseLink: profile.courseLink || undefined
+        courseLink: courseLink || undefined
       });
 
       // Preserve the classId from the current user state
