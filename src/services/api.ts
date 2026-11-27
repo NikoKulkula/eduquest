@@ -15,10 +15,8 @@ const api = axios.create({
 
 export const auth = {
   async login(email: string, password: string): Promise<AuthResponse> {
-    console.log('Attempting login for email:', email);
     try {
       const response = await api.post<AuthResponse>('/auth/login', { email, password });
-      console.log('Login response:', response.data);
       return response.data;
     } catch (error) {
       console.error('Login error:', error);
