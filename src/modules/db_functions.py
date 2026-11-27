@@ -57,8 +57,6 @@ async def create_user(user_data):
             user_data['class_id']
         )
         return dict(result)
-    except Exception as e:
-        raise Exception(f"Failed to create user: {str(e)}")
     finally:
         await conn.close()
 

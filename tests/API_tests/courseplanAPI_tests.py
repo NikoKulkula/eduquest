@@ -5,6 +5,7 @@ without Docker (locally and in CI).
 import os
 from datetime import datetime, timedelta, timezone
 
+import asyncpg
 import bcrypt
 import httpx
 import jwt
@@ -231,3 +232,31 @@ def test_user_can_update_own_profile(monkeypatch):
                           headers=auth_header(user_id=1))
     assert response.status_code == 200
     assert response.json()['name'] == 'New'
+
+
+# --- Registration errors -----------------------------------------------------
+
+REGISTER_BODY = {'name': 'Test', 'email': 'test@example.com',
+                 'password': 'secret123', 'classId': 'TTK25SD'}
+
+
+@pytest.mark.parametrize('db_error,status,message', [
+    (asyncpg.ForeignKeyViolationError, 400, "Unknown class 'TTK25SD'"),
+    (asyncpg.UniqueViolationError, 409, 'An account with this email already exists'),
+    (asyncpg.CheckViolationError, 400, 'Invalid email address'),
+    (RuntimeError, 500, 'Registration failed, please try again'),
+])
+def test_register_maps_db_errors_to_safe_messages(monkeypatch, db_error, status, message):
+    async def failing_create_user(user_data):
+        raise db_error('internal detail: users_class_id_fkey')
+
+    monkeypatch.setattr(api_module, 'create_user', failing_create_user)
+    response = client.post('/auth/register', json=REGISTER_BODY)
+    assert response.status_code == status
+    assert response.json()['detail'] == message
+    assert 'users_class_id_fkey' not in response.text   # no DB internals leak out
+
+
+def test_register_rejects_short_password():
+    response = client.post('/auth/register', json={**REGISTER_BODY, 'password': '1'})
+    assert response.status_code == 422

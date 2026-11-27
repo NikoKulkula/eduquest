@@ -2,6 +2,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, HttpUrl
 from typing import Optional, List
+import asyncpg
 import bcrypt
 import logging
 import asyncio
@@ -33,11 +34,14 @@ class LoginData(BaseModel):
     email: str
     password: str
 
+PASSWORD_MIN_LENGTH = 8
+
+
 class RegisterData(BaseModel):
-    name: str
-    email: str
-    password: str
-    classId: str
+    name: str = Field(min_length=1, max_length=100)
+    email: str = Field(max_length=254)
+    password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=72)  # bcrypt uses max 72 bytes
+    classId: str = Field(min_length=1, max_length=50)
 
 class UpdateUserData(BaseModel):
     name: str
@@ -156,8 +160,16 @@ async def register(data: RegisterData):
         # Create user in database
         user = await create_user(user_data)
         return user_response(user)
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    # Map database errors to messages that are safe to show to the user
+    except asyncpg.ForeignKeyViolationError:
+        raise HTTPException(status_code=400, detail=f"Unknown class '{data.classId}'")
+    except asyncpg.UniqueViolationError:
+        raise HTTPException(status_code=409, detail="An account with this email already exists")
+    except asyncpg.CheckViolationError:
+        raise HTTPException(status_code=400, detail="Invalid email address")
+    except Exception:
+        logger.exception("Registration failed")
+        raise HTTPException(status_code=500, detail="Registration failed, please try again")
 
 @app.post("/auth/login", dependencies=[Depends(limit_auth)])
 async def login(data: LoginData):
