@@ -3,23 +3,7 @@ import axios from 'axios';
 import { AIState, Message } from './types';
 import { CompletedCourse } from '../../hooks/useCompletedCourses';
 
-const OLLAMA_API_URL = import.meta.env.VITE_OLLAMA_API_URL || 'http://localhost:11434/api/generate';
-
-const createPrompt = (completedCourses: CompletedCourse[], userMessage: string) => {
-  const coursesList = completedCourses
-    .map(course => `- ${course.course_name} (${course.credits} ECTS)`)
-    .join('\n');
-
-  return `You are an AI course assistant helping a student with their educational journey. 
-The student has completed the following courses:
-
-${coursesList}
-
-Based on this information, provide personalized advice about their question:
-${userMessage}
-
-Keep your responses friendly, encouraging, and focused on the student's academic growth.`;
-};
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 export const useAIStore = create<AIState>((set, get) => ({
   messages: [
@@ -47,12 +31,13 @@ export const useAIStore = create<AIState>((set, get) => ({
     }));
 
     try {
-      const prompt = createPrompt(state.completedCourses, content);
-      
-      const response = await axios.post(OLLAMA_API_URL, {
-        model: 'llama3.2',
-        prompt,
-        stream: false,
+      // The API builds the prompt and forwards it to Ollama
+      const response = await axios.post(`${API_URL}/ai/chat`, {
+        message: content,
+        completedCourses: state.completedCourses.map(({ course_name, credits }) => ({
+          course_name,
+          credits,
+        })),
       });
 
       const assistantMessage: Message = {

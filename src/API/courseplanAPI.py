@@ -5,6 +5,9 @@ from typing import Optional, List
 import bcrypt
 import logging
 import asyncio
+import os
+import httpx
+from pydantic import Field
 from modules.db_functions import (
     get_course_plan, get_classes, get_class_info, 
     get_info, create_user, update_user_profile,
@@ -39,6 +42,34 @@ class UpdateUserData(BaseModel):
     email: str
     courseLink: Optional[HttpUrl] = None
 
+class AIChatCourse(BaseModel):
+    course_name: str = Field(max_length=200)
+    credits: float
+
+
+class AIChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    completedCourses: List[AIChatCourse] = Field(default_factory=list, max_length=300)
+
+
+OLLAMA_URL = os.getenv('OLLAMA_URL', 'http://localhost:11434')
+OLLAMA_MODEL = os.getenv('OLLAMA_MODEL', 'llama3.2')
+OLLAMA_TIMEOUT = float(os.getenv('OLLAMA_TIMEOUT', '120'))
+
+
+def build_ai_prompt(courses: List[AIChatCourse], message: str) -> str:
+    """Builds the course assistant prompt on the server so clients cannot change it."""
+    courses_list = "\n".join(f"- {c.course_name} ({c.credits} ECTS)" for c in courses) or "- (none yet)"
+    return (
+        "You are an AI course assistant helping a student with their educational journey.\n"
+        "The student has completed the following courses:\n\n"
+        f"{courses_list}\n\n"
+        "Based on this information, provide personalized advice about their question:\n"
+        f"{message}\n\n"
+        "Keep your responses friendly, encouraging, and focused on the student's academic growth."
+    )
+
+
 class CompletedCourse(BaseModel):
     course_name: str
     institution: str
@@ -72,6 +103,26 @@ def read_course_info(course_id: str):
     data = asyncio.run(get_info(course_id))
     logger.debug(f"Retrieved course info: {data}")
     return data
+@app.post("/ai/chat")
+async def ai_chat(data: AIChatRequest):
+    """Proxies a chat message to Ollama. The browser never talks to Ollama directly."""
+    payload = {
+        'model': OLLAMA_MODEL,
+        'prompt': build_ai_prompt(data.completedCourses, data.message),
+        'stream': False,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=OLLAMA_TIMEOUT) as client:
+            response = await client.post(f"{OLLAMA_URL}/api/generate", json=payload)
+            response.raise_for_status()
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail="AI service timed out")
+    except httpx.HTTPError as e:
+        logger.error("Ollama request failed: %s", e)
+        raise HTTPException(status_code=502, detail="AI service unavailable")
+    return {'response': response.json().get('response', '')}
+
+
 @app.post("/auth/register")
 async def register(data: RegisterData):
     try:
