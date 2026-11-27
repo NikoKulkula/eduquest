@@ -15,9 +15,9 @@ EduQuest is a study companion that turns a degree into an RPG-style progression.
 | Calendar | Done | Personal tasks and notes (deadlines, exams, assignments) stored per user |
 | Budget tracker | Done | Receipts with line items, a daily spending chart, a personal daily goal and receipt scanning from a photo |
 | AI assistant | Done | Study questions answered by a local language model (Ollama, Gemma 3 4B on the GPU) through the API, with a topic check that keeps it on EduQuest |
-| Curriculum map | Partial | Visualises a class's courses by period; limited by the course data available (see [Data sources](#data-sources)) |
+| Curriculum map | Partial | Shows a class's courses by period with student ratings on each course; for a class without a course plan it shows the student's own completed courses by semester (see [Data sources](#data-sources)) |
 | Skill tree | Partial | Skills unlock from the total credits only; linking skills to specific courses is planned |
-| Course forum | Prototype | User interface with static example data, no backend yet |
+| Course reviews | Done | Students rate the difficulty and workload of courses they have completed (verified from Koski) and leave anonymous tips. A Reviews page lists every reviewed course with search and sorting, plus the student's own courses waiting for a review; tips can be reported and are hidden after three reports |
 
 ## Technical highlights
 
@@ -36,7 +36,8 @@ A photo of a receipt is turned into an editable draft in about one second on a r
 - Rate limiting for login, registration, the AI assistant and receipt scanning
 - Database errors are mapped to safe messages; internals never reach the client
 - Receipt photos are re-encoded as JPEG, which removes EXIF metadata such as the phone's GPS location
-- Koski share links and course details are kept out of the logs
+- Koski share links and course details are kept out of the logs and out of error messages
+- Course reviews are anonymous: other students never receive a reviewer's name or id, only their own review is flagged as theirs
 - Uploaded images are size-checked, format-checked and protected against decompression bombs; stored files are addressed by random ids only
 
 ### Data handling
@@ -47,7 +48,7 @@ A photo of a receipt is turned into an editable draft in about one second on a r
 
 ### Testing
 
-The backend has 86 test functions (152 test cases) covering the API, authorisation, validation, rate limits, the AI assistant's topic check, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
+The backend has 106 test functions (177 test cases) covering the API, authorisation, validation, rate limits, safe error messages, course reviews and their moderation, the AI assistant's topic check, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
 
 ### AI assistant evaluation
 
@@ -86,7 +87,15 @@ Ollama is only reachable inside the Docker network; the browser never talks to i
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose)
 - Git, and a Bash shell for the setup script (Git Bash on Windows)
 
-The first build downloads the Gemma 3 4B model, about 3.4 GB. Ollama uses an NVIDIA GPU if one is available (see `docker-compose.yml`); without one, remove the `deploy` block and it runs on the CPU, more slowly.
+The first build downloads the Gemma 3 4B model, about 3.4 GB. Ollama uses an NVIDIA GPU (see `docker-compose.yml`). On a machine without one (for example with an AMD card), create a `docker-compose.override.yml` next to it; Compose picks it up automatically and the file is git-ignored:
+
+```yaml
+services:
+  ollama:
+    deploy: !reset {}
+```
+
+Ollama then runs on the CPU, more slowly.
 
 ### Installation
 
@@ -122,7 +131,7 @@ The script starts the containers, waits for them to be ready and loads example c
 New databases get the full schema automatically. A database created with an older version is upgraded by running the SQL files in `src/DB/migrations/` in order, for example:
 
 ```bash
-docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < src/DB/migrations/004_daily_budget_goal.sql
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < src/DB/migrations/006_course_reviews.sql
 ```
 
 ## Development
@@ -164,8 +173,8 @@ mkdocs serve -a 127.0.0.1:8001
 ```
 eduquest/
 ├── src/
-│   ├── API/              FastAPI app, auth, rate limiting, calendar and budget routes
-│   ├── modules/          Database access, Koski import, receipt OCR and image storage
+│   ├── API/              FastAPI app, auth, rate limiting, calendar, budget and review routes
+│   ├── modules/          Database access, Koski import, reviews, receipt OCR and image storage
 │   ├── DB/               Schema, migrations, connection and seed data
 │   ├── webscrapers/      Course plan scraper (see Data sources)
 │   ├── components/       React components by feature
@@ -187,7 +196,8 @@ eduquest/
 
 ## Roadmap
 
-- AI assistant: answers grounded in the student's records and calendar, course summaries, and elective recommendations based on real courses from the Opintopolku search
+- AI assistant: answers grounded in the student's records and calendar, course summaries, and elective recommendations based on real courses from the Opintopolku search and on course reviews
+- Achievement for reviewing courses
 - Budget analytics by category and store, and price history per product
 - Skill tree linked to actual courses
 - Course list import from a file
