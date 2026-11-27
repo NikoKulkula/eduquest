@@ -19,9 +19,9 @@ def get_db_params() -> dict:
             "POSTGRES_PASSWORD is not set. Copy .env.example to .env and fill it in."
         )
     return {
-        'user': os.getenv('POSTGRES_USER', 'kunt'),
+        'user': os.getenv('POSTGRES_USER', 'eduquest'),
         'password': password,
-        'database': os.getenv('POSTGRES_DB', 'kuntouttavatyaevoima_db'),
+        'database': os.getenv('POSTGRES_DB', 'eduquest'),
         'host': os.getenv('POSTGRES_HOST', 'localhost'),  # docker-compose sets 'db'
         'port': os.getenv('POSTGRES_PORT', '5432'),
     }
