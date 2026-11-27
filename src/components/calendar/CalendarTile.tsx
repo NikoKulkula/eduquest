@@ -1,5 +1,6 @@
 import React from 'react';
 import { Event } from './types';
+import { getEventColor } from './utils/eventUtils';
 import { motion } from 'framer-motion';
 
 interface CalendarTileProps {
@@ -36,12 +37,7 @@ const CalendarTile: React.FC<CalendarTileProps> = ({ date, events, isSelected, o
           {events.slice(0, 3).map((event) => (
             <div
               key={event.id}
-              className={`w-1.5 h-1.5 rounded-full ${
-                event.type === 'deadline' ? 'bg-red-500' :
-                event.type === 'exam' ? 'bg-purple-500' :
-                event.type === 'assignment' ? 'bg-blue-500' :
-                'bg-gray-500'
-              }`}
+              className={`w-1.5 h-1.5 rounded-full ${getEventColor(event.type)}`}
             />
           ))}
           {events.length > 3 && (

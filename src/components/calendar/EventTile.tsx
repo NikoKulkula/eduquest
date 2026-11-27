@@ -1,6 +1,7 @@
 import React from 'react';
 import { Event } from './types';
 import { CheckCircle, Circle } from 'lucide-react';
+import { getEventColor } from './utils/eventUtils';
 
 interface EventTileProps {
   event: Event;
@@ -8,15 +9,6 @@ interface EventTileProps {
 }
 
 const EventTile: React.FC<EventTileProps> = ({ event, onClick }) => {
-  const getEventColor = () => {
-    switch (event.type) {
-      case 'deadline': return 'bg-red-500';
-      case 'exam': return 'bg-purple-500';
-      case 'assignment': return 'bg-blue-500';
-      default: return 'bg-gray-500';
-    }
-  };
-
   return (
     <div
       onClick={onClick}
@@ -24,7 +16,7 @@ const EventTile: React.FC<EventTileProps> = ({ event, onClick }) => {
         event.completed ? 'opacity-75' : ''
       }`}
     >
-      <div className={`w-2 h-2 rounded-full ${getEventColor()}`} />
+      <div className={`w-2 h-2 rounded-full ${getEventColor(event.type)}`} />
       <span className="flex-1 text-sm truncate">{event.name}</span>
       {event.completed ? (
         <CheckCircle className="w-4 h-4 text-green-500" />

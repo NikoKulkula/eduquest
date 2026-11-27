@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Event } from './types';
 import { useCalendar } from './CalendarContext';
 import { getDaysInMonth } from './utils/dateUtils';
 import CalendarHeader from './components/CalendarHeader';
@@ -10,10 +9,12 @@ import EventForm from './EventForm';
 import Modal from './components/Modal';
 
 const Calendar = () => {
-  const { getEventsForDate } = useCalendar();
+  const { events, getEventsForDate, loading, error } = useCalendar();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+  // Keep the id, not a copy: the details then always show the latest saved state
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const selectedEvent = events.find((e) => e.id === selectedEventId) ?? null;
   const [showEventForm, setShowEventForm] = useState(false);
 
   const handlePrevMonth = () => {
@@ -34,6 +35,15 @@ const Calendar = () => {
         onNextMonth={handleNextMonth}
         onAddEvent={() => setShowEventForm(true)}
       />
+
+      {error && (
+        <div className="mb-4 p-3 rounded-md text-sm bg-red-50 text-red-700 dark:bg-red-900 dark:text-red-200">
+          {error}
+        </div>
+      )}
+      {loading && (
+        <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">Loading your events...</p>
+      )}
 
       <div className="grid grid-cols-7 gap-2 mb-4">
         {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
@@ -65,9 +75,14 @@ const Calendar = () => {
               <EventTile
                 key={event.id}
                 event={event}
-                onClick={() => setSelectedEvent(event)}
+                onClick={() => setSelectedEventId(event.id)}
               />
             ))}
+            {getEventsForDate(selectedDate).length === 0 && (
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                Nothing here yet. Use the add button to create a task or note.
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -85,13 +100,13 @@ const Calendar = () => {
 
       <Modal
         isOpen={!!selectedEvent}
-        onClose={() => setSelectedEvent(null)}
+        onClose={() => setSelectedEventId(null)}
         title="Event Details"
       >
         {selectedEvent && (
           <EventDetails
             event={selectedEvent}
-            onClose={() => setSelectedEvent(null)}
+            onClose={() => setSelectedEventId(null)}
           />
         )}
       </Modal>

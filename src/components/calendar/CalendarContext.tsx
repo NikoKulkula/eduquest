@@ -1,40 +1,68 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
-import { Event, CalendarContextType } from './types';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { Event, NewEvent, CalendarContextType } from './types';
 import { isSameDay } from './utils/dateUtils';
+import { calendarApi } from '../../services/calendarApi';
 
 const CalendarContext = createContext<CalendarContextType | undefined>(undefined);
 
 export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [events, setEvents] = useState<Event[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const addEvent = useCallback((newEvent: Event) => {
-    setEvents(prev => [...prev, newEvent]);
+  // Load the user's saved events once
+  useEffect(() => {
+    calendarApi
+      .list()
+      .then(setEvents)
+      .catch(() => setError('Could not load your events.'))
+      .finally(() => setLoading(false));
   }, []);
 
-  const deleteEvent = useCallback((id: string) => {
+  // Each change is saved first and only then shown, so the UI never shows unsaved data
+  const run = useCallback(async (action: () => Promise<void>, failMessage: string) => {
+    setError(null);
+    try {
+      await action();
+    } catch {
+      setError(failMessage);
+      throw new Error(failMessage);
+    }
+  }, []);
+
+  const addEvent = useCallback((newEvent: NewEvent) => run(async () => {
+    const saved = await calendarApi.create(newEvent);
+    setEvents(prev => [...prev, saved]);
+  }, 'Could not save the event.'), [run]);
+
+  const deleteEvent = useCallback((id: string) => run(async () => {
+    await calendarApi.remove(id);
     setEvents(prev => prev.filter(event => event.id !== id));
-  }, []);
+  }, 'Could not delete the event.'), [run]);
 
-  const editEvent = useCallback((id: string, updatedEvent: Event) => {
-    setEvents(prev => prev.map(event => event.id === id ? updatedEvent : event));
-  }, []);
+  const editEvent = useCallback((id: string, updatedEvent: Event) => run(async () => {
+    const saved = await calendarApi.update({ ...updatedEvent, id });
+    setEvents(prev => prev.map(event => event.id === id ? saved : event));
+  }, 'Could not update the event.'), [run]);
 
   const toggleEventCompletion = useCallback((id: string) => {
-    setEvents(prev => prev.map(event => 
-      event.id === id ? { ...event, completed: !event.completed } : event
-    ));
-  }, []);
+    const event = events.find(e => e.id === id);
+    if (!event) return Promise.resolve();
+    return editEvent(id, { ...event, completed: !event.completed });
+  }, [events, editEvent]);
 
   const hasEventOnDate = useCallback((date: Date) => {
-    return events.some(event => isSameDay(new Date(event.date), date));
+    return events.some(event => isSameDay(event.date, date));
   }, [events]);
 
   const getEventsForDate = useCallback((date: Date) => {
-    return events.filter(event => isSameDay(new Date(event.date), date));
+    return events.filter(event => isSameDay(event.date, date));
   }, [events]);
 
   const value = {
     events,
+    loading,
+    error,
     addEvent,
     deleteEvent,
     editEvent,

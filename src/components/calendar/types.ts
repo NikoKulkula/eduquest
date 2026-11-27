@@ -1,19 +1,24 @@
+export type EventType = 'deadline' | 'exam' | 'assignment' | 'note' | 'other';
+
 export interface Event {
   id: string;
   name: string;
-  date: Date;
+  date: Date; // local calendar day (time part is midnight)
   description?: string;
-  color?: string; // Added for event categorization
-  type?: 'deadline' | 'exam' | 'assignment' | 'other';
-  completed?: boolean;
+  type: EventType;
+  completed: boolean;
 }
+
+export type NewEvent = Omit<Event, 'id' | 'completed'>;
 
 export interface CalendarContextType {
   events: Event[];
-  addEvent: (newEvent: Event) => void;
-  deleteEvent: (id: string) => void;
-  editEvent: (id: string, updatedEvent: Event) => void;
-  toggleEventCompletion: (id: string) => void;
+  loading: boolean;
+  error: string | null;
+  addEvent: (newEvent: NewEvent) => Promise<void>;
+  deleteEvent: (id: string) => Promise<void>;
+  editEvent: (id: string, updatedEvent: Event) => Promise<void>;
+  toggleEventCompletion: (id: string) => Promise<void>;
   hasEventOnDate: (date: Date) => boolean;
   getEventsForDate: (date: Date) => Event[];
 }

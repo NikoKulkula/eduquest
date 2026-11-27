@@ -32,3 +32,19 @@ export const isSameDay = (date1: Date, date2: Date): boolean => {
   export const formatMonthYear = (date: Date): string => {
     return date.toLocaleString('default', { month: 'long', year: 'numeric' });
   };
+/**
+ * 'YYYY-MM-DD' in the user's local time zone.
+ * (toISOString() uses UTC, which shifts dates back a day in Finland.)
+ */
+export const toDateKey = (date: Date): string => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+/** Parses 'YYYY-MM-DD' as a local date (new Date('YYYY-MM-DD') would be UTC midnight). */
+export const fromDateKey = (key: string): Date => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
