@@ -1,6 +1,6 @@
 import pytest
 
-from API.rate_limit import ai_limiter, auth_limiter
+from API.rate_limit import ai_limiter, auth_limiter, review_limiter
 
 
 @pytest.fixture(autouse=True)
@@ -8,6 +8,8 @@ def reset_rate_limits():
     """Every test starts with empty counters, so tests don't affect each other."""
     auth_limiter.reset()
     ai_limiter.reset()
+    review_limiter.reset()
     yield
     auth_limiter.reset()
     ai_limiter.reset()
+    review_limiter.reset()
