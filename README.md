@@ -47,7 +47,11 @@ A photo of a receipt is turned into an editable draft in about one second on a r
 
 ### Testing
 
-The backend has 84 test functions (143 test cases) covering the API, authorisation, validation, rate limits, the AI assistant's topic check, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
+The backend has 86 test functions (152 test cases) covering the API, authorisation, validation, rate limits, the AI assistant's topic check, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
+
+### AI assistant evaluation
+
+`evals/assistant_eval.py` runs 18 questions and conversations against the real assistant and checks the properties of each answer: whether it was answered or refused, its language, what it mentions (such as YTHS for a stressed student) and what it must not contain (such as invented courses). The cases cover the student's own data, app help, career questions, essays, code, trivia, prompt injection, wellbeing and follow-up replies like "kyllä". The model choice is based on this set: Gemma 3 4B passes 18/18, while llama3.2, qwen2.5 3B and gemma2 2B failed on Finnish or on staying in scope.
 
 ## Architecture
 
@@ -138,6 +142,13 @@ Frontend checks:
 npm ci
 npm run lint
 npm run build
+```
+
+AI assistant evaluation (needs the running stack; set `AI_RATE_LIMIT=200` in `.env` so the run isn't rate limited):
+
+```bash
+python evals/assistant_eval.py             # pass/fail per case and a summary
+python evals/assistant_eval.py --verbose   # also print every answer
 ```
 
 The MkDocs documentation runs on its own port so it doesn't clash with the API:
