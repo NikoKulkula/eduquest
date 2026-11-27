@@ -10,6 +10,7 @@ The browser only sends text; it cannot change the rules or the student's data.
 import json
 import logging
 import os
+import re
 from datetime import date
 from typing import Literal
 
@@ -261,26 +262,39 @@ CLASSIFY_SCHEMA = {
 }
 
 
+# Words that only exist in one of the two languages. Short words shared by both
+# ('on', 'se', 'en') are left out: 'on' made English answers look Finnish.
 FINNISH_WORDS = {
     'mitä', 'mita', 'miksi', 'miten', 'mikä', 'mika', 'kuka', 'missä', 'milloin', 'onko', 'voinko',
-    'voitko', 'minun', 'minulla', 'minä', 'mina', 'sinä', 'kyllä', 'kylla', 'joo', 'ei', 'en', 'on',
-    'ja', 'tai', 'kun', 'että', 'etta', 'kiitos', 'moi', 'hei', 'entä', 'enta', 'kerro', 'lisää',
-    'okei', 'tämä', 'tama', 'se', 'kurssi', 'kurssit', 'opinnot', 'koodini', 'virhe', 'virheen',
+    'voitko', 'minun', 'minulla', 'minulle', 'minä', 'mina', 'sinä', 'sinun', 'kyllä', 'kylla', 'joo',
+    'ei', 'ja', 'tai', 'kun', 'että', 'etta', 'kiitos', 'moi', 'hei', 'entä', 'enta', 'kerro', 'lisää',
+    'okei', 'tämä', 'tama', 'olen', 'oli', 'ovat', 'kirjoita', 'auta', 'voisitko', 'pitäisi', 'kannattaa',
 }
+ENGLISH_WORDS = {
+    'the', 'a', 'an', 'is', 'are', 'was', 'what', 'why', 'how', 'who', 'when', 'where', 'which', 'my',
+    'me', 'you', 'your', 'i', 'to', 'of', 'and', 'for', 'do', 'does', 'can', 'could', 'should', 'would',
+    'have', 'with', 'about', 'this', 'that', 'it', 'yes', 'no', 'please', 'thanks', 'tell', 'more', 'next',
+}
+# Finnish case endings and double letters are rare in English words
+FINNISH_PATTERN = re.compile(r'(ssa|ssä|sta|stä|lla|llä|lta|ltä|lle|ksi|tta|ttä|aa|ää|ii|uu|yy|oo)$')
 
 
 def detect_language(message: str, history: list[ChatMessage] = ()) -> str:
     """
-    'fi' or 'en'. Done in code, not by the model: the model called a Finnish question
-    containing 'KeyError' English. Short replies ('ok') follow the conversation's language.
+    'fi' or 'en', decided in code, not by the model (it called a Finnish question
+    containing 'KeyError' English). Scores Finnish and English signals; short or
+    unclear replies ('ok') follow the language of the conversation.
     """
-    words = {w.strip('.,!?;:"()').lower() for w in message.split()}
-    if any(c in message.lower() for c in 'äöå') or words & FINNISH_WORDS:
-        return 'fi'
-    if len(words) <= 2:
-        for m in reversed(list(history)):
-            if m.role == 'user':
-                return detect_language(m.content)
+    text = message.lower()
+    words = [w.strip('.,!?;:"()\'') for w in text.split()]
+    finnish = sum(w in FINNISH_WORDS or bool(FINNISH_PATTERN.search(w)) for w in words)
+    finnish += 2 * sum(c in 'äöå' for c in text)
+    english = sum(w in ENGLISH_WORDS for w in words)
+    if finnish != english:
+        return 'fi' if finnish > english else 'en'
+    for m in reversed(list(history)):
+        if m.role == 'user':
+            return detect_language(m.content)
     return 'en'
 
 

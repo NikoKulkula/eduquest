@@ -207,6 +207,9 @@ def test_classifier_sees_the_conversation_for_short_replies(guarded):
     ('miksi koodini antaa virheen KeyError?', [], 'fi'),     # Finnish despite an English error name
     ('Kuka on Suomen presidentti?', [], 'fi'),
     ('What is the capital of France?', [], 'en'),
+    ('Kirjoita minulle essee ilmastonmuutoksesta.', [], 'fi'),   # no umlauts, no listed words
+    ('What should I focus on?', [], 'en'),                       # 'on' is also a Finnish word
+    ('You have a database exam on 2026-12-02 and a deadline on 2026-12-06.', [], 'en'),
     ('ok', [{'role': 'user', 'content': 'Mitä opiskelen seuraavaksi?'}], 'fi'),   # follows the conversation
     ('ok', [{'role': 'user', 'content': 'What should I study next?'}], 'en'),
 ])
