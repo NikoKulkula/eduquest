@@ -2,16 +2,32 @@ import asyncio
 import asyncpg
 import os
 
-async def connect_to_db():
-    # Database connection parameters
-    user = os.getenv('POSTGRES_USER', 'kunt')
-    password = os.getenv('POSTGRES_PASSWORD', '6969')
-    database = os.getenv('POSTGRES_DB', 'kuntouttavatyaevoima_db')
-    host = os.getenv('POSTGRES_HOST', 'db')  # Default to 'db' for Docker
-    port = os.getenv('POSTGRES_PORT', '5432')
+try:
+    # Local runs: read .env from the project root. In Docker the variables
+    # come from docker-compose (env_file), so python-dotenv is optional.
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
 
-    # Create a connection to the database
-    conn = await asyncpg.connect(user=user, password=password, database=database, host=host, port=port)
+
+def get_db_params() -> dict:
+    """Read connection parameters from the environment. No password default."""
+    password = os.getenv('POSTGRES_PASSWORD')
+    if not password:
+        raise RuntimeError(
+            "POSTGRES_PASSWORD is not set. Copy .env.example to .env and fill it in."
+        )
+    return {
+        'user': os.getenv('POSTGRES_USER', 'kunt'),
+        'password': password,
+        'database': os.getenv('POSTGRES_DB', 'kuntouttavatyaevoima_db'),
+        'host': os.getenv('POSTGRES_HOST', 'localhost'),  # docker-compose sets 'db'
+        'port': os.getenv('POSTGRES_PORT', '5432'),
+    }
+
+async def connect_to_db():
+    conn = await asyncpg.connect(**get_db_params())
 
     try:
         # Execute a simple query to check the connection
@@ -44,18 +60,9 @@ async def connect_to_db():
         print("Connection closed.")
 
 async def get_connect():
-    # Use environment variables to fetch the database connection parameters
-    user = os.getenv('POSTGRES_USER', 'kunt')
-    password = os.getenv('POSTGRES_PASSWORD', '6969')
-    database = os.getenv('POSTGRES_DB', 'kuntouttavatyaevoima_db')
-    host = os.getenv('POSTGRES_HOST', 'db')  # Default to 'db' for Docker
-    port = os.getenv('POSTGRES_PORT', '5432')
-
-    # Establish the connection
-    conn = await asyncpg.connect(user=user, password=password, database=database, host=host, port=port)
+    conn = await asyncpg.connect(**get_db_params())
     return conn
 
 # Run the asynchronous function
 if __name__ == "__main__":
-    #connect = get_connect
     asyncio.run(connect_to_db())
