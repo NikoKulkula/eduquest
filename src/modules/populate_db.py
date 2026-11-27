@@ -17,100 +17,80 @@ def get_project_root():
     return os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 
 
-def get_sql_schema(filename):
-    """
-    Gets sql query from file.
-
-    Insert its filename, and this will find it under DB folder.
-
-    Retruns query.
-    """
-    root = get_project_root()
-    path = os.path.join(root,'src','DB',filename)
-    with open(path,'r') as f:
-        query = f.read()
-    return query
-
 def read_json_file(filename):
     """
-    Reads json file and returns it
+    Reads a JSON file and returns it as a dict.
 
-    Give filename or path from root dir
-    ```#Get file from root folder
-    data = read_json_file('file_in_root.json')
-
-    #Get file from src/API
-    data = read_json_file('src/API/json_file_under_API_folder.json')
-    ```
-    Returns json data as dict
+    `filename` may be absolute or relative to the project root
+    (/app inside the Docker container).
     """
-    # root = get_project_root()
-    # filepath = os.path.join(root,filename)
-    # with open(filepath,'r') as f:
-    #     data = json.load(f)
-    # return data
-    filepath = os.path.join('/app', filename)
-    with open(filepath, 'r') as f:
-        data = json.load(f)
-    return data
-async def populate_courseplans():
+    filepath = filename if os.path.isabs(filename) else os.path.join(get_project_root(), filename)
+    with open(filepath, 'r', encoding='utf-8') as f:
+        return json.load(f)
+
+
+async def populate_courseplans(filename='temp_json.json'):
     """
-    Reads temp_json.json file what has courseplans made with courseplanScraper
+    Upserts classes and courses from a courseplan JSON file
+    (made by courseplanScraper, or data/seed_courseplans.json).
 
-    Creates tables to database, and populates it.
-
-    This deletes old tables if these exists
+    Tables are NOT dropped: the schema is created once by PostgreSQL's
+    docker-entrypoint-initdb.d, so users and their data survive a re-populate.
     """
-    conn = await get_connect()
-
-    tables_query = get_sql_schema('courseplan_schema.sql')
-    print(tables_query)
-    courses_data = read_json_file('temp_json.json')
+    courses_data = read_json_file(filename)
+    if not courses_data:
+        raise ValueError(f"{filename} contains no classes, nothing to populate")
 
     insert_class_q = """
-                    INSERT INTO classes(class_id,start_date,total_ects,duration)
-                    VALUES($1, $2, $3, $4)
+        INSERT INTO classes(class_id, start_date, total_ects, duration)
+        VALUES($1, $2, $3, $4)
+        ON CONFLICT (class_id) DO UPDATE
+        SET start_date = EXCLUDED.start_date,
+            total_ects = EXCLUDED.total_ects,
+            duration = EXCLUDED.duration
     """
-
     insert_courses_q = """
-                    INSERT INTO courses(course_id, class_id, name, periods, ects, href)
-                    VALUES($1, $2, $3, $4, $5, $6)
-"""
-    
-    await conn.execute(tables_query)
-    print("Tables created, classes, courses")
-    for key in courses_data.keys():
-        await conn.execute(insert_class_q,key,
-                           courses_data[key]['info']['start period'],
-                           courses_data[key]['info']['total_ects'],
-                           courses_data[key]['info']['duration_years'])
-        
-        course_entry = courses_data[key]
-        for k in course_entry.keys():
-            if k == 'info':
-                continue
-            courses = course_entry[k]
-            await conn.execute(insert_courses_q,
-                         k,
-                         key,
-                         courses['name'],
-                         courses['periods'],
-                         courses['ects'],
-                         courses['href'])
-
-    print("All data inserted to database!")
-    await conn.close()
-    
-async def populate_details():
-    conn = await get_connect()
-    details = read_json_file('temp_json.json')
-    q = """
-    INSERT INTO details (course_id, info)
-    VALUES($1,$2)
+        INSERT INTO courses(course_id, class_id, name, periods, ects, href)
+        VALUES($1, $2, $3, $4, $5, $6)
+        ON CONFLICT (course_id, class_id) DO UPDATE
+        SET name = EXCLUDED.name, periods = EXCLUDED.periods,
+            ects = EXCLUDED.ects, href = EXCLUDED.href
     """
-    for key in details.keys():
-        await conn.execute(q,key,details[key])
+
+    conn = await get_connect()
+    try:
+        async with conn.transaction():
+            for class_id, entry in courses_data.items():
+                info = entry['info']
+                await conn.execute(insert_class_q, class_id, info['start period'],
+                                   info['total_ects'], info['duration_years'])
+                for course_id, course in entry.items():
+                    if course_id == 'info':
+                        continue
+                    await conn.execute(insert_courses_q, course_id, class_id,
+                                       course['name'], course['periods'],
+                                       course['ects'], course['href'])
+    finally:
+        await conn.close()
+    print(f"Upserted {len(courses_data)} classes from {filename}")
+
+
+async def populate_details(filename='temp_json.json'):
+    conn = await get_connect()
+    details = read_json_file(filename)
+    q = """
+        INSERT INTO details (course_id, info) VALUES($1, $2)
+        ON CONFLICT (course_id) DO UPDATE SET info = EXCLUDED.info
+    """
+    try:
+        for key, info in details.items():
+            await conn.execute(q, key, info)
+    finally:
+        await conn.close()
+
 
 if __name__ == "__main__":
-    asyncio.run(populate_courseplans())
-    asyncio.run(populate_details())
+    # Seed the database from a JSON file without scraping:
+    #   python -m modules.populate_db data/seed_courseplans.json
+    import sys
+    asyncio.run(populate_courseplans(sys.argv[1] if len(sys.argv) > 1 else 'temp_json.json'))
