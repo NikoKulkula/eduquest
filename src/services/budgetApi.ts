@@ -36,6 +36,19 @@ export interface Receipt extends ReceiptInput {
   image_path: string | null;
 }
 
+export interface ScanResult {
+  draft: ReceiptInput;
+  image_id: string;
+  ocr_text: string;
+  warning: string | null;
+}
+
+/** Extra fields when saving a scanned receipt: links the stored photo and the OCR text. */
+export interface ScanLink {
+  image_id: string;
+  ocr_text: string;
+}
+
 export interface DailyTotal {
   day: string;
   total: Money;
@@ -60,8 +73,22 @@ export const budgetApi = {
   async list(): Promise<Receipt[]> {
     return (await api.get<Receipt[]>('/budget/receipts')).data;
   },
-  async create(receipt: ReceiptInput): Promise<Receipt> {
-    return (await api.post<Receipt>('/budget/receipts', receipt)).data;
+  async create(receipt: ReceiptInput, scan?: ScanLink): Promise<Receipt> {
+    return (await api.post<Receipt>('/budget/receipts', { ...receipt, ...scan })).data;
+  },
+  async scan(file: File): Promise<ScanResult> {
+    const form = new FormData();
+    form.append('file', file);
+    // OCR + categorising can take a while on a slow machine
+    return (await api.post<ScanResult>('/budget/receipts/scan', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120_000,
+    })).data;
+  },
+  /** The photo needs the auth header, so it's fetched as a blob instead of an <img src>. */
+  async imageUrl(id: number): Promise<string> {
+    const blob = (await api.get<Blob>(`/budget/receipts/${id}/image`, { responseType: 'blob' })).data;
+    return URL.createObjectURL(blob);
   },
   async update(id: number, receipt: ReceiptInput): Promise<Receipt> {
     return (await api.put<Receipt>(`/budget/receipts/${id}`, receipt)).data;

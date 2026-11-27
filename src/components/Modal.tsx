@@ -5,10 +5,10 @@ interface ModalProps {
   onClose: () => void;
   title: string;
   children: React.ReactNode;
-  size?: 'md' | 'xl';
+  size?: 'md' | 'xl' | 'wide';
 }
 
-const SIZES = { md: 'max-w-md', xl: 'max-w-3xl' };
+const SIZES = { md: 'max-w-md', xl: 'max-w-3xl', wide: 'max-w-6xl' };
 
 const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, size = 'md' }) => {
   // Close with Escape

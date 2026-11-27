@@ -9,6 +9,8 @@ import { toDateKey } from '../calendar/utils/dateUtils';
 interface ReceiptFormProps {
   categories: string[];
   initial?: Receipt;
+  /** Pre-filled values from a receipt scan (used when not editing an existing receipt) */
+  draft?: ReceiptInput;
   onSave: (receipt: ReceiptInput) => Promise<void>;
   onCancel: () => void;
 }
@@ -56,8 +58,9 @@ const apiError = (err: unknown): string => {
 
 const inputClass = 'w-full px-2 py-1.5 border rounded-md text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100';
 
-const ReceiptForm: React.FC<ReceiptFormProps> = ({ categories, initial, onSave, onCancel }) => {
-  const [form, setForm] = useState<ReceiptInput>(() => toInput(initial));
+const ReceiptForm: React.FC<ReceiptFormProps> = ({ categories, initial, draft, onSave, onCancel }) => {
+  const [form, setForm] = useState<ReceiptInput>(() =>
+    initial ? toInput(initial) : draft ? { ...draft, items: draft.items.map((i) => ({ ...i })) } : toInput());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showDetails, setShowDetails] = useState(false);
