@@ -62,7 +62,7 @@ const CharacterProfile = () => {
               </motion.div>
             </div>
             <div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{character.name}</h2>
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{user?.name || character.name}</h2>
               <p className="text-gray-500 dark:text-gray-400">Level {character.level} {character.title}</p>
               <div className="mt-2 flex items-center text-sm text-gray-500 dark:text-gray-400">
                 <GraduationCap className="w-4 h-4 mr-1" />
