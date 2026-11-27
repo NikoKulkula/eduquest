@@ -9,8 +9,12 @@ export const isSameDay = (date1: Date, date2: Date): boolean => {
     const lastDay = new Date(year, month + 1, 0);
     const days: Date[] = [];
   
+    // Weeks start on Monday (ISO 8601). getDay() is 0 for Sunday, so shift it:
+    // Mon -> 0 ... Sun -> 6 = how many days of the previous month to show first.
+    const leadingDays = (firstDay.getDay() + 6) % 7;
+
     // Add previous month's days
-    for (let i = 0; i < firstDay.getDay(); i++) {
+    for (let i = 0; i < leadingDays; i++) {
       const day = new Date(year, month, -i);
       days.unshift(day);
     }
@@ -30,7 +34,8 @@ export const isSameDay = (date1: Date, date2: Date): boolean => {
   };
   
   export const formatMonthYear = (date: Date): string => {
-    return date.toLocaleString('default', { month: 'long', year: 'numeric' });
+    // Fixed to English like the rest of the UI (the browser default gave 'marraskuu')
+    return date.toLocaleString('en-GB', { month: 'long', year: 'numeric' });
   };
 /**
  * 'YYYY-MM-DD' in the user's local time zone.

@@ -50,7 +50,7 @@ const EventDetails: React.FC<EventDetailsProps> = ({ event, onClose }) => {
       <div className="space-y-3">
         <div className="flex items-center gap-2 text-gray-600 dark:text-gray-300">
           <Calendar className="w-4 h-4" />
-          <span>{event.date.toLocaleDateString()}</span>
+          <span>{event.date.toLocaleDateString('en-GB')}</span>
         </div>
 
         <div className="flex items-center gap-2 text-gray-600 dark:text-gray-300">

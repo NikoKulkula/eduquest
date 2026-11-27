@@ -46,7 +46,7 @@ const Calendar = () => {
       )}
 
       <div className="grid grid-cols-7 gap-2 mb-4">
-        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => (
           <div key={day} className="text-center text-sm font-medium text-gray-500 dark:text-gray-400">
             {day}
           </div>
@@ -68,7 +68,7 @@ const Calendar = () => {
       {selectedDate && (
         <div className="mt-6">
           <h3 className="text-lg font-semibold mb-2">
-            Events for {selectedDate.toLocaleDateString()}
+            Events for {selectedDate.toLocaleDateString('en-GB')}
           </h3>
           <div className="space-y-2">
             {getEventsForDate(selectedDate).map((event) => (
