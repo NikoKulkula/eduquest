@@ -4,7 +4,6 @@ import { Course } from '../types/course';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
-console.log('API_URL:', API_URL);
 
 const api = axios.create({
   baseURL: API_URL,
@@ -19,7 +18,6 @@ export const auth = {
       const response = await api.post<AuthResponse>('/auth/login', { email, password });
       return response.data;
     } catch (error) {
-      console.error('Login error:', error);
       if (axios.isAxiosError(error) && error.response?.status === 401) {
         throw new Error('Invalid email or password');
       }
@@ -28,13 +26,10 @@ export const auth = {
   },
   
   async register(userData: RegisterData): Promise<User> {
-    console.log('Registering user:', { ...userData, password: '[REDACTED]' });
     try {
       const response = await api.post<User>('/auth/register', userData);
-      console.log('Registration response:', response.data);
       return response.data;
     } catch (error) {
-      console.error('Registration error:', error);
       if (axios.isAxiosError(error) && error.response?.status === 400) {
         throw new Error(error.response.data.detail || 'Registration failed');
       }
@@ -43,19 +38,16 @@ export const auth = {
   },
   
   async updateProfile(userId: number, updates: ProfileUpdateData): Promise<User> {
-    console.log('Updating profile for user:', userId, 'with data:', updates);
     try {
-      const response = await api.put<{ id: number; name: string; email: string; courseLink: string | null }>(`/users/${userId}`, updates);
-      console.log('Profile update response:', response.data);
+      const response = await api.put<{ id: number; name: string; email: string; course_link: string | null }>(`/users/${userId}`, updates);
       return {
         id: response.data.id,
         name: response.data.name,
         email: response.data.email,
         classId: '', // This will be preserved from the existing user state
-        courseLink: response.data.courseLink || undefined
+        courseLink: response.data.course_link || undefined
       };
     } catch (error) {
-      console.error('Profile update error:', error);
       if (axios.isAxiosError(error)) {
         const errorMessage = error.response?.data?.detail || 'Profile update failed';
         throw new Error(errorMessage);
@@ -66,10 +58,8 @@ export const auth = {
 };
 
 export const courses = {
-// src/services/api.ts - Update the getByClassId function
 async getByClassId(classId: string): Promise<Course[]> {
   try {
-    console.debug('Fetching courses for class:', classId);
     
     if (!classId) {
       console.error('Invalid classId provided:', classId);
@@ -78,7 +68,6 @@ async getByClassId(classId: string): Promise<Course[]> {
 
     const response = await api.get<Course[]>(`/${classId}`);
     
-    console.debug('Raw API response:', response);
     
     if (!response.data) {
       console.error('Empty response received');
@@ -107,7 +96,6 @@ async getByClassId(classId: string): Promise<Course[]> {
       };
     });
     
-    console.debug('Transformed courses:', transformedCourses);
     return transformedCourses;
   } catch (error) {
     console.error('Error fetching courses:', error);
@@ -121,10 +109,8 @@ async getByClassId(classId: string): Promise<Course[]> {
 
   
   async getClassInfo(classId: string) {
-    console.log('Fetching class info for:', classId);
     try {
       const response = await api.get(`/${classId}/info`);
-      console.log('Class info response:', response.data);
       return response.data;
     } catch (error) {
       console.error('Error fetching class info:', error);
