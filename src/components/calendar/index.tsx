@@ -6,7 +6,7 @@ import CalendarTile from './CalendarTile';
 import EventTile from './EventTile';
 import EventDetails from './EventDetails';
 import EventForm from './EventForm';
-import Modal from './components/Modal';
+import Modal from '../Modal';
 
 const Calendar = () => {
   const { events, getEventsForDate, loading, error } = useCalendar();
