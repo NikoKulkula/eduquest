@@ -24,6 +24,7 @@ def auth(user_id=1):
 
 class FakeBudgetDB:
     def __init__(self):
+        self.goals = {}
         self.rows = {}
         self.next_id = 1
         self.saved = []   # what the API passed to the database layer
@@ -58,6 +59,15 @@ class FakeBudgetDB:
             return False
         del self.rows[receipt_id]
         return True
+
+    goals = {}
+
+    async def get_daily_goal(self, user_id):
+        return self.goals.get(user_id)
+
+    async def set_daily_goal(self, user_id, goal):
+        self.goals[user_id] = goal
+        return goal
 
     async def daily_totals(self, user_id, start=None, end=None):
         days = {}
@@ -163,3 +173,21 @@ def test_requires_login(db, method, url):
 ])
 def test_validates_input(db, bad):
     assert client.post(URL, json=bad, headers=auth()).status_code == 422
+
+
+def test_daily_goal_set_read_and_clear(db):
+    assert client.get('/budget/goal', headers=auth()).json() == {'daily_goal': None}
+    assert client.put('/budget/goal', json={'daily_goal': '10.00'}, headers=auth()).json() == {'daily_goal': '10.00'}
+    assert client.get('/budget/goal', headers=auth()).json() == {'daily_goal': '10.00'}
+    assert client.get('/budget/goal', headers=auth(user_id=2)).json() == {'daily_goal': None}
+    assert client.put('/budget/goal', json={'daily_goal': None}, headers=auth()).json() == {'daily_goal': None}
+
+
+@pytest.mark.parametrize('bad', [{'daily_goal': '-1'}, {'daily_goal': '1.234'}, {'daily_goal': 'ten'}])
+def test_daily_goal_validation(db, bad):
+    assert client.put('/budget/goal', json=bad, headers=auth()).status_code == 422
+
+
+def test_daily_goal_requires_login(db):
+    assert client.get('/budget/goal').status_code == 401
+    assert client.put('/budget/goal', json={'daily_goal': '5'}).status_code == 401

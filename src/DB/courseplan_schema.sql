@@ -41,6 +41,8 @@ CREATE TABLE users (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     last_login TIMESTAMP WITH TIME ZONE,
+    -- Budget: daily spending goal, NULL = not set (see migrations/004)
+    daily_budget_goal NUMERIC(10, 2) CHECK (daily_budget_goal IS NULL OR daily_budget_goal >= 0),
     CONSTRAINT valid_email CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'),
     CONSTRAINT valid_course_link CHECK (course_link IS NULL OR course_link ~ '^https://opintopolku\.fi/koski/opinnot/[a-zA-Z0-9-]+$')
 );

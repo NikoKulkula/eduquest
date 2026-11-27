@@ -127,3 +127,18 @@ async def daily_summary(
     user_id: int = Depends(get_current_user_id),
 ):
     return await budget_db.daily_totals(user_id, start, end)
+
+
+class DailyGoal(BaseModel):
+    # None removes the goal
+    daily_goal: Optional[Money] = Field(default=None, ge=0, max_digits=10, decimal_places=2)
+
+
+@router.get("/goal", response_model=DailyGoal)
+async def get_goal(user_id: int = Depends(get_current_user_id)):
+    return {'daily_goal': await budget_db.get_daily_goal(user_id)}
+
+
+@router.put("/goal", response_model=DailyGoal)
+async def set_goal(goal: DailyGoal, user_id: int = Depends(get_current_user_id)):
+    return {'daily_goal': await budget_db.set_daily_goal(user_id, goal.daily_goal)}

@@ -167,3 +167,22 @@ async def daily_totals(user_id: int, start: Optional[date] = None, end: Optional
         return [dict(r) for r in rows]
     finally:
         await conn.close()
+
+
+async def get_daily_goal(user_id: int):
+    conn = await get_connect()
+    try:
+        return await conn.fetchval("SELECT daily_budget_goal FROM users WHERE id = $1", user_id)
+    finally:
+        await conn.close()
+
+
+async def set_daily_goal(user_id: int, goal):
+    conn = await get_connect()
+    try:
+        return await conn.fetchval(
+            "UPDATE users SET daily_budget_goal = $2 WHERE id = $1 RETURNING daily_budget_goal",
+            user_id, goal,
+        )
+    finally:
+        await conn.close()
