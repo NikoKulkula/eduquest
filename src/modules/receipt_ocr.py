@@ -6,7 +6,7 @@ Receipt recognition, fast and light:
    total and payment method. Finnish receipts follow a fixed layout
    ("PRODUCT ..... 1,15"), so rules are both faster and more accurate than a
    small language model, which in testing dropped the total and flipped signs.
-3. Categories: keyword rules first (precise when they match), then llama3.2
+3. Categories: keyword rules first (precise when they match), then the language model
    only for the product names no keyword recognises. If the model is
    unavailable, those products stay 'Other' for the user to pick.
 
@@ -28,7 +28,7 @@ from PIL import Image, ImageFilter, ImageOps
 logger = logging.getLogger(__name__)
 
 OLLAMA_URL = os.getenv('OLLAMA_URL', 'http://localhost:11434')
-OLLAMA_MODEL = os.getenv('OLLAMA_MODEL', 'llama3.2')
+OLLAMA_MODEL = os.getenv('OLLAMA_MODEL', 'gemma3:4b')
 # Short: a slow model must not hold up the scan; unknown products then stay 'Other'
 CATEGORIZE_TIMEOUT_SECONDS = float(os.getenv('RECEIPT_CATEGORIZE_TIMEOUT', '20'))
 MAX_OCR_CHARS = 6000
@@ -267,7 +267,8 @@ async def categorize_with_model(names: list[str], categories: list[str]) -> list
     )
     payload = {
         'model': OLLAMA_MODEL, 'prompt': prompt, 'format': schema, 'stream': False,
-        'options': {'temperature': 0},
+        # Same context size as the assistant, or Ollama reloads the model between them
+        'options': {'temperature': 0, 'num_ctx': 8192},
         'keep_alive': '30m',  # loading the model takes ~30 s; keep it warm between scans
     }
     async with httpx.AsyncClient(timeout=CATEGORIZE_TIMEOUT_SECONDS) as client:

@@ -22,6 +22,19 @@ services:
     # No published port: only the API talks to Ollama, inside the Docker network
     volumes:
       - ollama_data:/root/.ollama
+    environment:
+      # One context size for every request: Ollama reloads the model (10-20 s) when it changes
+      - OLLAMA_CONTEXT_LENGTH=8192
+      - OLLAMA_KEEP_ALIVE=30m
+    # Run the model on the NVIDIA GPU (Docker Desktop + WSL2 or the NVIDIA Container Toolkit).
+    # Without a GPU, remove this block and Ollama falls back to the CPU.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
     restart: unless-stopped
     networks:
       - shared_network
@@ -51,7 +64,7 @@ services:
       - POSTGRES_HOST=db
       - OLLAMA_URL=http://ollama:11434
       # Model for the assistant and receipt categories; override with OLLAMA_MODEL in .env
-      - OLLAMA_MODEL=${OLLAMA_MODEL:-llama3.2}
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-gemma3:4b}
       - RECEIPT_IMAGE_DIR=/data/receipts
     volumes:
       # Receipt photos live outside the database (only the file id is stored)

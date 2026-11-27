@@ -14,7 +14,7 @@ EduQuest is a study companion that turns a degree into an RPG-style progression.
 | Character progression | Done | Credits earn experience, levels, titles and achievements |
 | Calendar | Done | Personal tasks and notes (deadlines, exams, assignments) stored per user |
 | Budget tracker | Done | Receipts with line items, a daily spending chart, a personal daily goal and receipt scanning from a photo |
-| AI assistant | Done | Study questions answered by a local language model (Ollama, llama3.2) through the API |
+| AI assistant | Done | Study questions answered by a local language model (Ollama, Gemma 3 4B on the GPU) through the API, with a topic check that keeps it on EduQuest |
 | Curriculum map | Partial | Visualises a class's courses by period; limited by the course data available (see [Data sources](#data-sources)) |
 | Skill tree | Partial | Skills unlock from the total credits only; linking skills to specific courses is planned |
 | Course forum | Prototype | User interface with static example data, no backend yet |
@@ -56,7 +56,7 @@ flowchart LR
     Browser["Browser<br/>React + TypeScript"] -->|HTTP| Nginx["nginx<br/>static frontend"]
     Browser -->|"REST + JWT"| API["FastAPI"]
     API --> DB[("PostgreSQL")]
-    API --> Ollama["Ollama<br/>llama3.2"]
+    API --> Ollama["Ollama<br/>Gemma 3 4B"]
     API --> Tesseract["Tesseract OCR"]
     API --> Images[("Receipt photos<br/>Docker volume")]
     API -->|share link| Koski["Koski / Opintopolku API"]
@@ -71,7 +71,7 @@ Ollama is only reachable inside the Docker network; the browser never talks to i
 | Frontend | React 18, TypeScript, Vite, Tailwind CSS, Zustand, Recharts, React Flow |
 | Backend | Python 3.12, FastAPI, asyncpg, Pydantic, PyJWT, bcrypt |
 | Data | PostgreSQL 13 |
-| AI and OCR | Ollama (llama3.2), Tesseract, Pillow |
+| AI and OCR | Ollama (Gemma 3 4B), Tesseract, Pillow |
 | Infrastructure | Docker, Docker Compose, nginx, GitHub Actions |
 | Testing | pytest, ESLint, TypeScript compiler |
 
@@ -82,7 +82,7 @@ Ollama is only reachable inside the Docker network; the browser never talks to i
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose)
 - Git, and a Bash shell for the setup script (Git Bash on Windows)
 
-The first build downloads the llama3.2 model, about 2 GB.
+The first build downloads the Gemma 3 4B model, about 3.4 GB. Ollama uses an NVIDIA GPU if one is available (see `docker-compose.yml`); without one, remove the `deploy` block and it runs on the CPU, more slowly.
 
 ### Installation
 
