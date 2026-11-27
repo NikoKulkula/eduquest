@@ -3,6 +3,7 @@ fastapi[standard]
 uvicorn
 asyncpg
 bcrypt
+pyjwt
 requests
 beautifulsoup4
 tqdm

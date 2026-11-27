@@ -2,14 +2,26 @@
 API tests. The database and Ollama are replaced with fakes, so these run
 without Docker (locally and in CI).
 """
+import os
+from datetime import datetime, timedelta, timezone
+
 import bcrypt
 import httpx
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 
-import API.courseplanAPI as api_module
+TEST_SECRET = 't' * 32
+os.environ['JWT_SECRET'] = TEST_SECRET
+
+import API.courseplanAPI as api_module  # noqa: E402
+from API.auth import create_access_token  # noqa: E402
 
 client = TestClient(api_module.app)
+
+
+def auth_header(user_id=1):
+    return {'Authorization': f'Bearer {create_access_token(user_id)}'}
 
 
 class FakeConn:
@@ -68,6 +80,9 @@ def test_register_stores_hash_not_password(monkeypatch):
         'password': 'secret123', 'classId': 'TTK25SD',
     })
     assert response.status_code == 200
+    body = response.json()
+    assert body['user']['classId'] == 'TTK25SD'   # camelCase like login
+    assert body['token']
     assert 'password' not in saved
     assert bcrypt.checkpw(b'secret123', saved['password_hash'].encode())
 
@@ -81,8 +96,13 @@ def test_login_success_does_not_return_hash(monkeypatch):
     monkeypatch.setattr(api_module, 'get_connect', fake_connect)
     response = client.post('/auth/login', json={'email': 'test@example.com', 'password': 'secret123'})
     assert response.status_code == 200
-    assert response.json()['user']['email'] == 'test@example.com'
+    body = response.json()
+    assert body['user']['email'] == 'test@example.com'
     assert 'password_hash' not in response.text
+
+    # The token identifies the logged-in user
+    payload = jwt.decode(body['token'], TEST_SECRET, algorithms=['HS256'])
+    assert payload['sub'] == '1'
 
 
 @pytest.mark.parametrize('user,password', [
@@ -131,7 +151,7 @@ def fake_ollama(monkeypatch):
 
 
 def test_ai_chat_builds_prompt_on_server(fake_ollama):
-    response = client.post('/ai/chat', json={
+    response = client.post('/ai/chat', headers=auth_header(), json={
         'message': 'What next?',
         'completedCourses': [{'course_name': 'Python basics', 'credits': 5}],
     })
@@ -151,7 +171,7 @@ def test_ai_chat_builds_prompt_on_server(fake_ollama):
     {'message': 'hi', 'model': 'something-else', 'completedCourses': 'not a list'},
 ])
 def test_ai_chat_validates_input(fake_ollama, body):
-    response = client.post('/ai/chat', json=body)
+    response = client.post('/ai/chat', json=body, headers=auth_header())
     assert response.status_code == 422
     assert fake_ollama.last_request is None
 
@@ -162,5 +182,52 @@ def test_ai_chat_validates_input(fake_ollama, body):
 ])
 def test_ai_chat_reports_ollama_errors(fake_ollama, error, status):
     fake_ollama.error = error
-    response = client.post('/ai/chat', json={'message': 'hi'})
+    response = client.post('/ai/chat', json={'message': 'hi'}, headers=auth_header())
     assert response.status_code == status
+
+
+# --- Authorization -----------------------------------------------------------
+
+PROTECTED = [
+    ('put', '/users/1', {'name': 'X', 'email': 'x@example.com'}),
+    ('get', '/users/1/completed-courses', None),
+    ('post', '/ai/chat', {'message': 'hi'}),
+]
+
+
+def forged_token():
+    return jwt.encode({'sub': '1'}, 'w' * 32, algorithm='HS256')
+
+
+def expired_token():
+    past = datetime.now(timezone.utc) - timedelta(hours=1)
+    return jwt.encode({'sub': '1', 'exp': past}, TEST_SECRET, algorithm='HS256')
+
+
+@pytest.mark.parametrize('method,url,body', PROTECTED)
+@pytest.mark.parametrize('headers', [
+    {},                                                   # no token
+    {'Authorization': 'Bearer not-a-jwt'},                # garbage
+    {'Authorization': f'Bearer {forged_token()}'},        # wrong signature
+    {'Authorization': f'Bearer {expired_token()}'},       # expired
+])
+def test_protected_routes_require_valid_token(fake_ollama, method, url, body, headers):
+    response = client.request(method, url, json=body, headers=headers)
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize('method,url,body', PROTECTED[:2])
+def test_users_cannot_touch_other_users(method, url, body):
+    response = client.request(method, url, json=body, headers=auth_header(user_id=2))
+    assert response.status_code == 403
+
+
+def test_user_can_update_own_profile(monkeypatch):
+    async def fake_update(user_id, data):
+        return {'id': user_id, 'name': data['name'], 'email': data['email'], 'course_link': None}
+
+    monkeypatch.setattr(api_module, 'update_user_profile', fake_update)
+    response = client.put('/users/1', json={'name': 'New', 'email': 'x@example.com'},
+                          headers=auth_header(user_id=1))
+    assert response.status_code == 200
+    assert response.json()['name'] == 'New'

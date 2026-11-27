@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, HttpUrl
 from typing import Optional, List
@@ -14,6 +14,7 @@ from modules.db_functions import (
     save_completed_courses, get_connect
 )
 from modules.course_fetcher import fetch_completed_courses
+from API.auth import create_access_token, get_current_user_id, require_same_user
 logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
 app = FastAPI()
@@ -55,6 +56,20 @@ class AIChatRequest(BaseModel):
 OLLAMA_URL = os.getenv('OLLAMA_URL', 'http://localhost:11434')
 OLLAMA_MODEL = os.getenv('OLLAMA_MODEL', 'llama3.2')
 OLLAMA_TIMEOUT = float(os.getenv('OLLAMA_TIMEOUT', '120'))
+
+
+def user_response(user: dict) -> dict:
+    """Same user shape for login and register (camelCase, as the frontend expects)."""
+    return {
+        'user': {
+            'id': user['id'],
+            'name': user['name'],
+            'email': user['email'],
+            'classId': user['class_id'],
+            'courseLink': user.get('course_link'),
+        },
+        'token': create_access_token(user['id']),
+    }
 
 
 def build_ai_prompt(courses: List[AIChatCourse], message: str) -> str:
@@ -104,7 +119,7 @@ def read_course_info(course_id: str):
     logger.debug(f"Retrieved course info: {data}")
     return data
 @app.post("/ai/chat")
-async def ai_chat(data: AIChatRequest):
+async def ai_chat(data: AIChatRequest, current_user_id: int = Depends(get_current_user_id)):
     """Proxies a chat message to Ollama. The browser never talks to Ollama directly."""
     payload = {
         'model': OLLAMA_MODEL,
@@ -139,7 +154,7 @@ async def register(data: RegisterData):
         
         # Create user in database
         user = await create_user(user_data)
-        return user
+        return user_response(user)
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -166,16 +181,8 @@ async def login(data: LoginData):
             user['id']
         )
         
-        # Return user data (excluding password hash)
-        return {
-            'user': {
-                'id': user['id'],
-                'name': user['name'],
-                'email': user['email'],
-                'classId': user['class_id'],
-                'courseLink': user['course_link']
-            }
-        }
+        # Return user data (excluding password hash) and a signed token
+        return user_response(dict(user))
     except HTTPException:
         raise
     except Exception as e:
@@ -184,7 +191,8 @@ async def login(data: LoginData):
         await conn.close()
 
 @app.put("/users/{user_id}")
-async def update_user(user_id: int, data: dict):
+async def update_user(user_id: int, data: dict, current_user_id: int = Depends(get_current_user_id)):
+    require_same_user(user_id, current_user_id)
     logger.debug(f"Updating user {user_id} with data: {data}")
     try:
         updated_user = await update_user_profile(user_id, data)
@@ -208,7 +216,8 @@ async def update_user(user_id: int, data: dict):
         raise HTTPException(status_code=400, detail=str(e))
 
 @app.get("/users/{user_id}/completed-courses", response_model=List[CompletedCourse])
-async def get_user_completed_courses(user_id: int):
+async def get_user_completed_courses(user_id: int, current_user_id: int = Depends(get_current_user_id)):
+    require_same_user(user_id, current_user_id)
     conn = await get_connect()
     try:
         q = """
