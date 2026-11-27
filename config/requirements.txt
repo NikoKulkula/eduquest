@@ -1,21 +1,14 @@
-numpy
-pandas
-requests
-beautifulsoup4
+# Local development: API runtime + docs + optional scrapers
+-r requirements_docker.txt
+
+# Documentation
 mkdocs
 mkdocs-material
 mkdocs-material-extensions
 mkdocs-awesome-pages-plugin
 mkdocstrings[python]
-ollama
-torch
-pytest
-requests-mock
-pytest-mock
-asyncpg
-fastapi[standard]
-python-dotenv
-streamlit
-streamlit-authenticator
-psutil
-tqdm 
+
+# Optional KAMK scrapers (kamk_playwrightuusi.py, kamk_seleniumuusi.py)
+playwright
+selenium
+webdriver-manager

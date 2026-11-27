@@ -1,14 +1,9 @@
-numpy
-pandas
+# Runtime dependencies for the FastAPI container
+fastapi[standard]
+uvicorn
+asyncpg
+bcrypt
 requests
 beautifulsoup4
-ollama
-torch
-asyncpg
-streamlit
-streamlit-authenticator
-psutil
 tqdm
-bcrypt
-uvicorn
-fastapi[all]
+python-dotenv
