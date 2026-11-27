@@ -1,0 +1,45 @@
+.venv
+.env
+env
+venv
+# Ignore all __pycache__ directories recursively
+__pycache__/
+**/__pycache__/
+
+# Ignore all .pyc files
+*.pyc
+**/*.pyc
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+__pycache__
+**/__pycache__/
+tests/__pycache__
+.pytest_cache/
+
+
+node_modules/
+.env
+config.yaml

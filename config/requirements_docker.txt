@@ -1,0 +1,14 @@
+numpy
+pandas
+requests
+beautifulsoup4
+ollama
+torch
+asyncpg
+streamlit
+streamlit-authenticator
+psutil
+tqdm
+bcrypt
+uvicorn
+fastapi[all]

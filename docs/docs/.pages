@@ -1,0 +1,10 @@
+
+nav:
+    - index.md
+    - "API": API
+    - "Webscrapers": Webscrapers
+    - "App": App
+    - "Modules": Modules
+    - "Guides": Guides
+    - "Tests": Tests
+    - ....

@@ -1,0 +1,99 @@
+/* Container for the calendar */
+.calendar-container {
+    position: relative;
+    max-width: 900px; 
+    margin: auto; 
+    padding: 10px; 
+}
+
+/* Title container for events displayed on calendar tiles */
+.event-title-container {
+    position: absolute;
+    bottom: 5px; 
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 0.75rem; 
+    color: #007bff; 
+}
+
+/* Individual event titles */
+.event-title {
+    background-color: #007bff;
+    color: white;
+    border-radius: 3px;
+    padding: 2px 5px;
+    white-space: nowrap; 
+    display: inline-block;
+    max-width: 90%; 
+    overflow: hidden; 
+    text-overflow: ellipsis;
+}
+
+/* Details for selected events */
+.event-details {
+    margin-top: 10px;
+    padding: 15px;
+    background-color: #f9f9f9;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1); 
+    transition: background-color 0.3s; 
+}
+
+.event-details:hover {
+    background-color: #f0f8ff; 
+}
+
+.event-details h3 {
+    font-size: 1.5rem;
+    margin-bottom: 5px;
+}
+
+.event-details p {
+    font-size: 1rem;
+}
+
+/* Date tile styling */
+.date {
+    display: inline-block;
+    width: 30px;
+    height: 30px;
+    text-align: center;
+    line-height: 30px;
+    margin: 2px;
+    border-radius: 50%;
+    transition: all 0.3s; 
+}
+
+.date:hover {
+    background-color: #e0e0e0; 
+    cursor: pointer;
+}
+
+/* Highlighted dates (e.g., with events) */
+.highlighted {
+    background-color: #f0a500; /* Highlight color */
+    color: white;
+    font-weight: bold;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2); /* Add a shadow for prominence */
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .calendar-container {
+        width: 100%; /* Full width for smaller screens */
+        padding: 5px;
+    }
+
+    .event-details {
+        font-size: 0.9rem; /* Slightly smaller font on smaller screens */
+    }
+
+    .date {
+        width: 25px;
+        height: 25px;
+        line-height: 25px;
+        font-size: 0.8rem; /* Adjust font size for smaller tiles */
+    }
+}

@@ -1,0 +1,73 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: app
+    ports:
+      - "80:80"
+    environment:
+      - VITE_API_URL=http://localhost:8000
+    restart: unless-stopped
+    depends_on:
+      - fastapi
+    networks:
+      - shared_network
+
+  ollama:
+    build:
+      context: ./ollama
+      dockerfile: Dockerfile
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+    depends_on:
+      - db
+    networks:
+      - shared_network
+
+  db:
+    image: postgres:13
+    container_name: kuntouttavatyaevoima_db
+    environment:
+      POSTGRES_USER: kunt
+      POSTGRES_PASSWORD: 6969
+      POSTGRES_DB: kuntouttavatyaevoima_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./src/DB/courseplan_schema.sql:/docker-entrypoint-initdb.d/courseplan_schema.sql
+
+    networks:
+      - shared_network
+
+  fastapi:
+    build:
+      context: .
+      dockerfile: ./src/API/Dockerfile
+    container_name: dashboard_API
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://kunt:6969@db:5432/kuntouttavatyaevoima_db
+    restart: unless-stopped
+    depends_on:
+      - db
+    networks:
+      - shared_network
+
+volumes:
+  db_data:
+  ollama_data:
+
+networks:
+  shared_network:
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.20.0.0/16

@@ -1,0 +1,15 @@
+# Core testing library
+pytest
+
+# Plugins and utilities for pytest
+pytest-mock            # Mocking library for pytest
+requests-mock          # Mock HTTP requests
+pytest-cov             # Code coverage reporting
+pytest-django          # Django-specific testing utilities
+
+# Additional tools if needed
+pytest-html            # Generate HTML reports
+pytest-xdist           # Run tests in parallel
+beautifulsoup4
+asyncpg
+tqdm
