@@ -18,6 +18,7 @@ from modules.db_functions import (
 from modules.course_fetcher import fetch_completed_courses
 from API.auth import create_access_token, get_current_user_id, require_same_user
 from API.rate_limit import limit_ai, limit_auth
+from API.calendar import router as calendar_router
 # INFO by default; DEBUG only when explicitly asked for (LOG_LEVEL=DEBUG in .env)
 logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO').upper())
 # urllib3 logs full request URLs at DEBUG, which would include Koski share links
@@ -33,6 +34,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(calendar_router)
 
 class LoginData(BaseModel):
     email: str

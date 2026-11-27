@@ -4,6 +4,7 @@ DROP TABLE IF EXISTS classes CASCADE;
 DROP TABLE IF EXISTS details CASCADE;
 DROP TABLE IF EXISTS users CASCADE;
 DROP TABLE IF EXISTS completed_courses CASCADE;
+DROP TABLE IF EXISTS calendar_events CASCADE;
 
 CREATE TABLE classes (
     class_id TEXT PRIMARY KEY,
@@ -51,6 +52,22 @@ CREATE TABLE completed_courses (
     completion_date TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Calendar: users' own tasks and notes (see migrations/002)
+CREATE TABLE IF NOT EXISTS calendar_events (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    event_date DATE NOT NULL,
+    description TEXT,
+    event_type TEXT NOT NULL DEFAULT 'other'
+        CHECK (event_type IN ('deadline', 'exam', 'assignment', 'note', 'other')),
+    completed BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS calendar_events_user_date_idx ON calendar_events (user_id, event_date);
 
 -- Function to update the updated_at timestamp
 CREATE OR REPLACE FUNCTION update_updated_at_column()
