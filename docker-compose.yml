@@ -50,6 +50,8 @@ services:
     environment:
       - POSTGRES_HOST=db
       - OLLAMA_URL=http://ollama:11434
+      # Model for the assistant and receipt categories; override with OLLAMA_MODEL in .env
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-llama3.2}
       - RECEIPT_IMAGE_DIR=/data/receipts
     volumes:
       # Receipt photos live outside the database (only the file id is stored)
