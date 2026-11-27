@@ -1,176 +1,193 @@
-![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+# EduQuest
 
-## Compatibility
+[![CI](https://github.com/NikoKulkula/eduquest/actions/workflows/ci.yml/badge.svg)](https://github.com/NikoKulkula/eduquest/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](License)
 
-| Platform      | Status        |
-|---------------|---------------|
-| ![Windows](https://img.shields.io/badge/Windows-Supported-brightgreen) | ✅ Works on Windows 10+ |
-| ![Linux](https://img.shields.io/badge/linux-Supported-brightgreen)     | ✅ Works on Ubuntu |
-| ![macOS](https://img.shields.io/badge/macOS-Supported-brightgreen)     | ✅ Works on MacOS Sequoia 15.0|
-| ![Other](https://img.shields.io/badge/Other-Unsupported-red)           | ❌ Unsupported |
+EduQuest is a study companion that turns a degree into an RPG-style progression. Students connect their official study records, earn experience and levels from completed credits, plan their work in a calendar, track their spending by scanning receipts, and ask a local AI assistant for study advice.
 
+## Features
 
-# Projekti 4
+| Feature | Status | Description |
+|---|---|---|
+| Accounts | Done | Registration and login with JWT authentication, rate limiting and input validation |
+| Study records | Done | Completed courses are imported from the Finnish national register (Koski / Opintopolku) using the student's own share link |
+| Character progression | Done | Credits earn experience, levels, titles and achievements |
+| Calendar | Done | Personal tasks and notes (deadlines, exams, assignments) stored per user |
+| Budget tracker | Done | Receipts with line items, a daily spending chart, a personal daily goal and receipt scanning from a photo |
+| AI assistant | Done | Study questions answered by a local language model (Ollama, llama3.2) through the API |
+| Curriculum map | Partial | Visualises a class's courses by period; limited by the course data available (see [Data sources](#data-sources)) |
+| Skill tree | Partial | Skills unlock from the total credits only; linking skills to specific courses is planned |
+| Course forum | Prototype | User interface with static example data, no backend yet |
 
-# ShowStopper - Educational Journey Gamification Platform
+## Technical highlights
 
-![ShowStopper Banner](./static/Home.png)
+### Receipt scanning
 
-ShowStopper transforms your educational journey into an engaging RPG-like experience. Track your progress, visualize your curriculum, and level up your skills while completing your studies.
+A photo of a receipt is turned into an editable draft in about one second on a regular laptop:
 
-## ✨ Features
+1. **Tesseract OCR** (Finnish and English) reads the text after greyscale, contrast and sharpening.
+2. **Rule-based parsing** extracts the store, address, date, time, products, weighed and multi-buy items, the total and the payment method.
+3. **Categorisation** uses keyword rules first and asks the language model only about products no rule recognises. A JSON schema with one required key per product guarantees one answer per item.
+4. The user reviews the draft next to the photo. A warning appears if the lines don't add up to the printed total.
 
-### 📅 Calendar 
-![Calendar](./static/Calendar.png)
-- Add Event 
-- See your added deadlines
-- See your exams!
+The first version gave the whole receipt to the language model. On a test receipt it took 60 seconds, dropped the total and flipped the sign of a deposit line. The rule-based parser reads the same receipt correctly in under a second. The rules were tuned on real receipts (a grocery store and a restaurant), which are kept in the test suite as regression cases.
 
-### 🎮 Character Progression System
-![Character System](./static/Character.png)
-- Level up as you complete courses
-- Unlock achievements and titles
-- Track your skill trees and specializations
-- Visualize your educational progress
+### Security and privacy
 
-### 🗺️ Interactive Curriculum Visualization
-![Curriculum Visualizer](./static/Courses.png)
-- Dynamic course prerequisite mapping
-- Visual semester planning
-- Course difficulty indicators
-- Interactive course details
+- JWT authentication; users can only read and change their own data (other users' records return 404, so ids are not revealed)
+- Rate limiting for login, registration, the AI assistant and receipt scanning
+- Database errors are mapped to safe messages; internals never reach the client
+- Receipt photos are re-encoded as JPEG, which removes EXIF metadata such as the phone's GPS location
+- Koski share links and course details are kept out of the logs
+- Uploaded images are size-checked, format-checked and protected against decompression bombs; stored files are addressed by random ids only
 
-### 🤖 AI Course Assistant
-![AI Assistant](./static/AIAssistant.png)
-- Get instant answers about courses
-- Personalized learning path recommendations
-- Course prerequisite clarification
-- Study strategy suggestions
+### Data handling
 
-### 💬 Course Forums
-![Forums](./static/Forums.png)
-- Anonymous course discussions
-- Share study tips and resources
-- Connect with fellow students
-- Topic-based organization
+- Money is stored as `NUMERIC(10,2)` and travels as a string from PostgreSQL through Python `Decimal` to the browser, so no floating point rounding errors occur
+- A receipt and its line items are written in one transaction
+- Dates are handled as local calendar days to avoid time zone shifts
 
-📝 Not yet implemented fully! 
+### Testing
 
-### 📊 Progress Tracking
-![Progress Tracking](https://via.placeholder.com/800x400?text=Progress+Tracking)
-- Automatic ECTS tracking
-- Visual progress indicators
-- Achievement system
-- Performance analytics
+The backend has 76 test functions (133 test cases) covering the API, authorisation, validation, rate limits, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
 
-## 🚀 Getting Started
+## Architecture
 
-### Prerequisites
+```mermaid
+flowchart LR
+    Browser["Browser<br/>React + TypeScript"] -->|HTTP| Nginx["nginx<br/>static frontend"]
+    Browser -->|"REST + JWT"| API["FastAPI"]
+    API --> DB[("PostgreSQL")]
+    API --> Ollama["Ollama<br/>llama3.2"]
+    API --> Tesseract["Tesseract OCR"]
+    API --> Images[("Receipt photos<br/>Docker volume")]
+    API -->|share link| Koski["Koski / Opintopolku API"]
+```
 
-- Node.js 20.x or higher
-- Docker and Docker Compose
-- PostgreSQL 13 or higher
-- Python 3.12 or higher
+Ollama is only reachable inside the Docker network; the browser never talks to it directly.
+
+### Tech stack
+
+| Area | Technologies |
+|---|---|
+| Frontend | React 18, TypeScript, Vite, Tailwind CSS, Zustand, Recharts, React Flow |
+| Backend | Python 3.12, FastAPI, asyncpg, Pydantic, PyJWT, bcrypt |
+| Data | PostgreSQL 13 |
+| AI and OCR | Ollama (llama3.2), Tesseract, Pillow |
+| Infrastructure | Docker, Docker Compose, nginx, GitHub Actions |
+| Testing | pytest, ESLint, TypeScript compiler |
+
+## Getting started
+
+### Requirements
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose)
+- Git, and a Bash shell for the setup script (Git Bash on Windows)
+
+The first build downloads the llama3.2 model, about 2 GB.
 
 ### Installation
 
-1. Clone the repository:
 ```bash
-git clone https://github.com/yourusername/showstopper.git
-cd showstopper
+git clone https://github.com/NikoKulkula/eduquest.git
+cd eduquest
+cp .env.example .env
 ```
-2. Use the setup script
+
+Edit `.env` and set at least `POSTGRES_PASSWORD` and `JWT_SECRET`. A suitable secret can be generated with:
+
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Then build and start everything:
+
 ```bash
 sh setup.sh
 ```
-and it will do everything for you! 🚀🚀🚀
 
-The application will be available at `http://localhost:80`
+The script starts the containers, waits for them to be ready and loads example course data.
 
-## 🏗️ Architecture
+| Service | Address |
+|---|---|
+| Application | http://localhost |
+| API documentation (OpenAPI) | http://localhost:8000/docs |
 
-### Tech Stack
-- **Frontend**: React + TypeScript + Vite
-- **Styling**: Tailwind CSS
-- **State Management**: Zustand
-- **Backend**: FastAPI + PostgreSQL
-- **AI Integration**: Ollama
-- **Containerization**: Docker
+`sh setup.sh --reset` starts over with an empty database. Without `--reset`, existing data is kept.
 
-### System Architecture
-![Architecture Diagram](./static/Blank_diagram.png)
+### Updating an existing database
 
-## 📝 API Documentation
-
-API documentation is available at \`http://localhost:8000/docs\` when running the development server.
-
-## 🧪 Testing
-
-Run the test suite:
-```bash
-npm run test
-```
-
-## 🚀 Deployment
-
-1. Build the production image:
-```bash
-docker compose -f docker-compose.prod.yml build
-```
-
-2. Deploy the stack:
-```bash
-docker compose -f docker-compose.prod.yml up -d
-```
-
-## 📦 Project Structure
-
-```
-showstopper/
-├── src/
-│   ├── components/     # React components
-│   ├── pages/         # Page components
-│   ├── store/         # Zustand store
-│   ├── services/      # API services
-│   ├── hooks/         # Custom hooks
-│   ├── types/         # TypeScript types
-│   └── API/           # FastAPI backend
-├── public/            # Static assets
-└── docker/           # Docker configuration
-```
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature\`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'\`)
-4. Push to the branch (`git push origin feature/AmazingFeature\`)
-5. Open a Pull Request
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 👥 Team
-
-- [Arttu-Jussi Kilponen](https://github.com/username) - 
-- [Alexi Tikkala](https://github.com/username) -
-- [Niko Kulkula](https://github.com/username) - 
-- [Niilo Räikkönen](https://github.com/username) - 
-- [Pentti Karppinen](https://github.com/username) - 
-
-## 🙏 Acknowledgments
-
-- All contributors who have helped shape this project
-
----
-
-<p align="center">Made with ❤️</p>
-
-## Run docs
+New databases get the full schema automatically. A database created with an older version is upgraded by running the SQL files in `src/DB/migrations/` in order, for example:
 
 ```bash
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < src/DB/migrations/004_daily_budget_goal.sql
+```
+
+## Development
+
+Backend tests (no Docker needed):
+
+```bash
+python -m venv .venv
+source .venv/Scripts/activate   # Linux and macOS: source .venv/bin/activate
+pip install -r config/test-requirements.txt
+python -m pytest
+```
+
+Frontend checks:
+
+```bash
+npm ci
+npm run lint
+npm run build
+```
+
+The MkDocs documentation runs on its own port so it doesn't clash with the API:
+
+```bash
+pip install -r config/requirements.txt
 cd docs
-mkdocs serve 
-# connect to http://127.0.0.1:8000/
+mkdocs serve -a 127.0.0.1:8001
 ```
+
+## Project structure
+
+```
+eduquest/
+├── src/
+│   ├── API/              FastAPI app, auth, rate limiting, calendar and budget routes
+│   ├── modules/          Database access, Koski import, receipt OCR and image storage
+│   ├── DB/               Schema, migrations, connection and seed data
+│   ├── webscrapers/      Course plan scraper (see Data sources)
+│   ├── components/       React components by feature
+│   ├── pages/            Page-level React components
+│   ├── services/         API clients
+│   └── store/            Zustand stores
+├── tests/                pytest suites for the API and modules
+├── ollama/               Ollama image with the model pulled at build time
+├── config/               Python requirements
+├── docs/                 MkDocs documentation
+├── docker-compose.yml
+└── setup.sh
+```
+
+## Data sources
+
+- **Study records** come from the Koski API through a share link the student creates and adds to their profile.
+- **Course plans** were originally scraped from the KAMK study guide. The study guides of KAMK and other universities now block automated access, so the scraper is no longer used by default and the database is seeded from `src/DB/seed_courseplans.json`. Course data is only collected from sources that allow it; importing course lists from a file is planned.
+
+## Roadmap
+
+- AI assistant: answers grounded in the student's records and calendar, course summaries, and elective recommendations based on real courses from the Opintopolku search
+- Budget analytics by category and store, and price history per product
+- Skill tree linked to actual courses
+- Course list import from a file
+- Frontend tests
+
+## Credits
+
+Original group project (KAMK, 2024): Arttu-Jussi Kilponen, Alexi Tikkala, Niko Kulkula, Niilo Räikkönen and Pentti Karppinen.
+
+## License
+
+Released under the [MIT License](License).
