@@ -44,6 +44,9 @@ export const auth = {
       if (axios.isAxiosError(error) && error.response?.status === 401) {
         throw new Error('Invalid email or password');
       }
+      if (axios.isAxiosError(error) && error.response?.status === 429) {
+        throw new Error('Too many login attempts. Please wait a minute and try again.');
+      }
       throw new Error('Login failed. Please try again.');
     }
   },
@@ -55,6 +58,9 @@ export const auth = {
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 400) {
         throw new Error(error.response.data.detail || 'Registration failed');
+      }
+      if (axios.isAxiosError(error) && error.response?.status === 429) {
+        throw new Error('Too many attempts. Please wait a minute and try again.');
       }
       throw new Error('Registration failed. Please try again.');
     }

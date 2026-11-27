@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isAxiosError } from 'axios';
 import api from '../../services/api';
 import { AIState, Message } from './types';
 import { CompletedCourse } from '../../hooks/useCompletedCourses';
@@ -49,7 +50,14 @@ export const useAIStore = create<AIState>((set, get) => ({
       }));
     } catch (error) {
       console.error('AI Chat Error:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Failed to connect to AI service';
+      // Prefer the API's own message (e.g. rate limit, AI service down) over axios' generic one
+      const apiDetail = isAxiosError(error) ? error.response?.data?.detail : undefined;
+      const errorMessage =
+        typeof apiDetail === 'string'
+          ? apiDetail
+          : error instanceof Error
+            ? error.message
+            : 'Failed to connect to AI service';
       
       set((state) => ({
         messages: [
