@@ -71,7 +71,10 @@ const CurriculumVisualizer = () => {
   if (!courses.length) {
     return (
       <div className="h-[calc(100vh-12rem)] w-full bg-gray-50 dark:bg-gray-900 rounded-lg shadow-inner flex items-center justify-center">
-        <div className="text-gray-500 dark:text-gray-400">No courses found for your class.</div>
+        <div className="text-center text-gray-500 dark:text-gray-400">
+          <p>No course data for class {user.classId} yet.</p>
+          <p className="text-sm mt-1">The curriculum appears here once the class's courses are added.</p>
+        </div>
       </div>
     );
   }

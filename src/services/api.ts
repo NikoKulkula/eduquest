@@ -60,7 +60,11 @@ export const auth = {
         throw new Error(error.response?.data.detail || 'Registration failed');
       }
       if (axios.isAxiosError(error) && error.response?.status === 422) {
-        throw new Error('Check the form: the password must be at least 8 characters.');
+        // FastAPI validation error: show the first field's message
+        const first = error.response.data?.detail?.[0];
+        const field = first?.loc?.[first.loc.length - 1];
+        const message = String(first?.msg ?? '').replace(/^Value error, /, '');
+        throw new Error(field ? `${field}: ${message}` : 'Check the form and try again.');
       }
       if (axios.isAxiosError(error) && error.response?.status === 429) {
         throw new Error('Too many attempts. Please wait a minute and try again.');

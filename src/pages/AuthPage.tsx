@@ -19,13 +19,13 @@ const AuthPage = () => {
   const [error, setError] = useState('');
   const [classOptions, setClassOptions] = useState<ClassOption[]>([]);
 
-  // Load the classes that exist in the database for the sign-up dropdown
+  // Known classes are only suggestions: any class ID is accepted, its courses can be added later
   useEffect(() => {
     if (isLogin || classOptions.length > 0) return;
     classes
       .getAll()
       .then(setClassOptions)
-      .catch(() => setError('Could not load classes. Is the API running?'));
+      .catch(() => setClassOptions([]));
   }, [isLogin, classOptions.length]);
   const navigate = useNavigate();
   const login = useAuthStore((state) => state.login);
@@ -48,7 +48,7 @@ const AuthPage = () => {
     }
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({
       ...formData,
       [e.target.name]: e.target.value
@@ -123,23 +123,26 @@ const AuthPage = () => {
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                       <GraduationCap className="h-5 w-5 text-gray-400" />
                     </div>
-                    <select
+                    <input
                       id="classId"
                       name="classId"
+                      type="text"
                       required
+                      list="class-suggestions"
+                      pattern="[A-Za-z0-9\-]{2,20}"
+                      title="2-20 letters, digits or dashes, e.g. TTV22SAI"
                       value={formData.classId}
                       onChange={handleChange}
-                      className="appearance-none relative block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-700 dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                    >
-                      <option value="" disabled>
-                        {classOptions.length ? 'Select your class' : 'Loading classes...'}
-                      </option>
+                      className="appearance-none relative block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-700 dark:bg-gray-800 placeholder-gray-500 dark:placeholder-gray-400 text-gray-900 dark:text-gray-100 rounded-md uppercase focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                      placeholder="Class ID (e.g. TTV22SAI)"
+                    />
+                    <datalist id="class-suggestions">
                       {classOptions.map((c) => (
                         <option key={c.class_id} value={c.class_id}>
-                          {c.class_id} ({c.start_date})
+                          {c.start_date}
                         </option>
                       ))}
-                    </select>
+                    </datalist>
                   </div>
                 </div>
               </>
