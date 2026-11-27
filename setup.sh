@@ -15,7 +15,7 @@ if [ ! -f .env ]; then
   exit 1
 fi
 # shellcheck disable=SC1091
-source .env
+. ./.env
 
 # Step 1: Build and start Docker containers
 # Pass --reset to wipe the database volume and start from scratch.
