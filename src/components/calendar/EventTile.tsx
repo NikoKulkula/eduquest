@@ -1,7 +1,7 @@
 import React from 'react';
 import { Event } from './types';
-import { CheckCircle, Circle } from 'lucide-react';
-import { getEventColor } from './utils/eventUtils';
+import { CheckCircle2, Circle } from 'lucide-react';
+import { EVENT_TYPE_LABELS, getEventColor } from './utils/eventUtils';
 
 interface EventTileProps {
   event: Event;
@@ -10,20 +10,24 @@ interface EventTileProps {
 
 const EventTile: React.FC<EventTileProps> = ({ event, onClick }) => {
   return (
-    <div
+    <button
+      type="button"
       onClick={onClick}
-      className={`flex items-center gap-2 p-2 rounded-md cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors ${
-        event.completed ? 'opacity-75' : ''
-      }`}
+      className="flex w-full items-center gap-3 rounded-xl border border-gray-100 p-2.5 text-left transition-colors hover:border-gray-200 hover:bg-gray-50 dark:border-gray-800 dark:hover:border-gray-700 dark:hover:bg-gray-800/60"
     >
-      <div className={`w-2 h-2 rounded-full ${getEventColor(event.type)}`} />
-      <span className="flex-1 text-sm truncate">{event.name}</span>
+      <span className={`h-8 w-1 shrink-0 rounded-full ${getEventColor(event.type)}`} aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className={`block truncate text-sm font-medium ${event.completed ? 'text-gray-400 line-through' : 'text-gray-900 dark:text-gray-100'}`}>
+          {event.name}
+        </span>
+        <span className="block text-xs text-gray-500 dark:text-gray-400">{EVENT_TYPE_LABELS[event.type]}</span>
+      </span>
       {event.completed ? (
-        <CheckCircle className="w-4 h-4 text-green-500" />
+        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-label="Completed" />
       ) : (
-        <Circle className="w-4 h-4 text-gray-400" />
+        <Circle className="h-4 w-4 shrink-0 text-gray-300 dark:text-gray-600" aria-label="Not completed" />
       )}
-    </div>
+    </button>
   );
 };
 

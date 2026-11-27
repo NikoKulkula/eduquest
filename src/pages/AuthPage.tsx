@@ -1,11 +1,37 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Mail, Lock, User, ArrowLeft, GraduationCap } from 'lucide-react';
+import { Mail, Lock, User, ArrowLeft, GraduationCap, Loader2, Trophy, CalendarCheck, Sparkles } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { auth, classes, ClassOption } from '../services/api';
+import { Logo } from '../components/NavigationBar';
 
 const PASSWORD_MIN_LENGTH = 8;
+
+const perks = [
+  { icon: Trophy, text: 'Turn completed credits into XP, levels and titles' },
+  { icon: CalendarCheck, text: 'Plan deadlines and exams in your own calendar' },
+  { icon: Sparkles, text: 'Ask a private AI assistant that runs on the server' },
+];
+
+interface FieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
+  id: string;
+  label: string;
+  icon: React.ElementType;
+  hint?: string;
+}
+
+const Field: React.FC<FieldProps> = ({ id, label, icon: Icon, hint, className = '', children, ...props }) => (
+  <div>
+    <label htmlFor={id} className="label">{label}</label>
+    <div className="relative">
+      <Icon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+      <input id={id} name={id} className={`input py-2.5 pl-10 ${className}`} {...props} />
+      {children}
+    </div>
+    {hint && <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{hint}</p>}
+  </div>
+);
 
 const AuthPage = () => {
   const [searchParams] = useSearchParams();
@@ -17,6 +43,7 @@ const AuthPage = () => {
     classId: ''
   });
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [classOptions, setClassOptions] = useState<ClassOption[]>([]);
 
   // Known classes are only suggestions: any class ID is accepted, its courses can be added later
@@ -33,7 +60,8 @@ const AuthPage = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    
+    setSubmitting(true);
+
     try {
       if (isLogin) {
         const { user, token } = await auth.login(formData.email, formData.password);
@@ -45,6 +73,8 @@ const AuthPage = () => {
       navigate('/profile');
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Authentication failed');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -56,160 +86,92 @@ const AuthPage = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
-        <div>
-          <button
-            onClick={() => navigate('/')}
-            className="flex items-center text-indigo-600 hover:text-indigo-500 mb-8"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Home
-          </button>
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-gray-100">
-            {isLogin ? 'Sign in to your account' : 'Create your account'}
+    <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-7xl items-center gap-12 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:px-8">
+      {/* Brand panel, large screens only */}
+      <div className="relative hidden min-h-[30rem] gap-12 overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 p-10 text-white shadow-lift lg:flex lg:flex-col lg:justify-between">
+        <div className="absolute inset-0 bg-grid opacity-20 [mask-image:linear-gradient(to_bottom,black,transparent)]" aria-hidden="true" />
+        <div className="absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-amber-300/30 blur-3xl" aria-hidden="true" />
+        <div className="relative">
+          <p className="text-sm font-medium text-indigo-100">EduQuest</p>
+          <h2 className="mt-3 text-4xl font-extrabold leading-tight">
+            Your degree is a quest.<br />Let's track the progress.
           </h2>
-          <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
+        </div>
+        <ul className="relative space-y-4">
+          {perks.map(({ icon: Icon, text }) => (
+            <li key={text} className="flex items-center gap-3 text-indigo-50">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 ring-1 ring-inset ring-white/25">
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </span>
+              {text}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="mx-auto w-full max-w-md">
+        <button onClick={() => navigate('/')} className="btn btn-ghost -ml-3 mb-6">
+          <ArrowLeft className="h-4 w-4" /> Back to home
+        </button>
+
+        <div className="mb-8">
+          <div className="mb-6 lg:hidden"><Logo /></div>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+            {isLogin ? 'Welcome back' : 'Create your account'}
+          </h1>
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
             {isLogin ? "Don't have an account? " : 'Already have an account? '}
             <button
-              onClick={() => setIsLogin(!isLogin)}
-              className="font-medium text-indigo-600 hover:text-indigo-500"
+              onClick={() => { setIsLogin(!isLogin); setError(''); }}
+              className="font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
             >
               {isLogin ? 'Sign up' : 'Sign in'}
             </button>
           </p>
         </div>
 
-        {error && (
-          <div className="bg-red-50 dark:bg-red-900 text-red-700 dark:text-red-200 p-3 rounded-md text-sm">
-            {error}
-          </div>
-        )}
+        {error && <div className="alert-error mb-6" role="alert">{error}</div>}
 
         <motion.form
-          className="mt-8 space-y-6"
+          key={isLogin ? 'login' : 'register'}
+          className="space-y-5"
           onSubmit={handleSubmit}
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          <div className="rounded-md shadow-sm space-y-4">
-            {!isLogin && (
-              <>
-                <div>
-                  <label htmlFor="name" className="sr-only">
-                    Full Name
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <User className="h-5 w-5 text-gray-400" />
-                    </div>
-                    <input
-                      id="name"
-                      name="name"
-                      type="text"
-                      required
-                      value={formData.name}
-                      onChange={handleChange}
-                      className="appearance-none relative block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-700 dark:bg-gray-800 placeholder-gray-500 dark:placeholder-gray-400 text-gray-900 dark:text-gray-100 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                      placeholder="Full Name"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label htmlFor="classId" className="sr-only">
-                    Class ID
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <GraduationCap className="h-5 w-5 text-gray-400" />
-                    </div>
-                    <input
-                      id="classId"
-                      name="classId"
-                      type="text"
-                      required
-                      list="class-suggestions"
-                      pattern="[A-Za-z0-9\-]{2,20}"
-                      title="2-20 letters, digits or dashes, e.g. TTV22SAI"
-                      value={formData.classId}
-                      onChange={handleChange}
-                      className="appearance-none relative block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-700 dark:bg-gray-800 placeholder-gray-500 dark:placeholder-gray-400 text-gray-900 dark:text-gray-100 rounded-md uppercase focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                      placeholder="Class ID (e.g. TTV22SAI)"
-                    />
-                    <datalist id="class-suggestions">
-                      {classOptions.map((c) => (
-                        <option key={c.class_id} value={c.class_id}>
-                          {c.start_date}
-                        </option>
-                      ))}
-                    </datalist>
-                  </div>
-                </div>
-              </>
-            )}
-            <div>
-              <label htmlFor="email" className="sr-only">
-                Email address
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={formData.email}
-                  onChange={handleChange}
-                  className="appearance-none relative block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-700 dark:bg-gray-800 placeholder-gray-500 dark:placeholder-gray-400 text-gray-900 dark:text-gray-100 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                  placeholder="Email address"
-                />
-              </div>
-            </div>
-            <div>
-              <label htmlFor="password" className="sr-only">
-                Password
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete={isLogin ? 'current-password' : 'new-password'}
-                  minLength={isLogin ? undefined : PASSWORD_MIN_LENGTH}
-                  required
-                  value={formData.password}
-                  onChange={handleChange}
-                  className="appearance-none relative block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-700 dark:bg-gray-800 placeholder-gray-500 dark:placeholder-gray-400 text-gray-900 dark:text-gray-100 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                  placeholder={isLogin ? 'Password' : `Password (min. ${PASSWORD_MIN_LENGTH} characters)`}
-                />
-              </div>
-            </div>
-          </div>
-
-          {isLogin && (
-            <div className="flex items-center justify-end">
-              <div className="text-sm">
-                <a href="#" className="font-medium text-indigo-600 hover:text-indigo-500">
-                  Forgot your password?
-                </a>
-              </div>
-            </div>
+          {!isLogin && (
+            <>
+              <Field id="name" label="Full name" icon={User} type="text" required autoComplete="name"
+                value={formData.name} onChange={handleChange} placeholder="Aino Virtanen" />
+              <Field id="classId" label="Class ID" icon={GraduationCap} type="text" required
+                list="class-suggestions" pattern="[A-Za-z0-9\-]{2,20}"
+                title="2-20 letters, digits or dashes, e.g. TTV22SAI"
+                value={formData.classId} onChange={handleChange} placeholder="TTV22SAI" className="uppercase"
+                hint="Your class code. Pick a suggestion or type your own.">
+                <datalist id="class-suggestions">
+                  {classOptions.map((c) => (
+                    <option key={c.class_id} value={c.class_id}>
+                      {c.start_date}
+                    </option>
+                  ))}
+                </datalist>
+              </Field>
+            </>
           )}
 
-          <div>
-            <button
-              type="submit"
-              className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-            >
-              {isLogin ? 'Sign in' : 'Sign up'}
-            </button>
-          </div>
+          <Field id="email" label="Email" icon={Mail} type="email" autoComplete="email" required
+            value={formData.email} onChange={handleChange} placeholder="you@example.com" />
+
+          <Field id="password" label="Password" icon={Lock} type="password" required
+            autoComplete={isLogin ? 'current-password' : 'new-password'}
+            minLength={isLogin ? undefined : PASSWORD_MIN_LENGTH}
+            value={formData.password} onChange={handleChange}
+            placeholder={isLogin ? '••••••••' : `At least ${PASSWORD_MIN_LENGTH} characters`} />
+
+          <button type="submit" disabled={submitting} className="btn btn-primary w-full py-3 text-base">
+            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {isLogin ? 'Sign in' : 'Create account'}
+          </button>
         </motion.form>
       </div>
     </div>

@@ -4,23 +4,35 @@ import { motion } from 'framer-motion';
 interface LevelProgressProps {
   currentXP: number;
   requiredXP: number;
+  level?: number;
 }
 
-const LevelProgress: React.FC<LevelProgressProps> = ({ currentXP, requiredXP }) => {
-  const progress = (currentXP / requiredXP) * 100;
+const LevelProgress: React.FC<LevelProgressProps> = ({ currentXP, requiredXP, level }) => {
+  const progress = requiredXP > 0 ? Math.min(100, (currentXP / requiredXP) * 100) : 0;
 
   return (
     <div className="w-full">
-      <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400 mb-1">
-        <span>{currentXP} XP</span>
-        <span>{requiredXP} XP</span>
+      <div className="mb-2 flex items-baseline justify-between text-sm">
+        <span className="font-semibold text-gray-900 dark:text-gray-100">
+          {currentXP} <span className="font-normal text-gray-500 dark:text-gray-400">/ {requiredXP} XP</span>
+        </span>
+        {level !== undefined && (
+          <span className="text-gray-500 dark:text-gray-400">{requiredXP - currentXP} XP to level {level + 1}</span>
+        )}
       </div>
-      <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+      <div
+        className="h-3 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={requiredXP}
+        aria-valuenow={currentXP}
+        aria-label="Experience towards the next level"
+      >
         <motion.div
-          className="h-full bg-indigo-500 dark:bg-indigo-400"
+          className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500"
           initial={{ width: 0 }}
           animate={{ width: `${progress}%` }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.6, ease: 'easeOut' }}
         />
       </div>
     </div>

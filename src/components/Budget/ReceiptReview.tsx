@@ -21,10 +21,10 @@ const ReceiptReview: React.FC<ReceiptReviewProps> = ({ imageUrl, ocrText, warnin
         {imageUrl ? (
           <a href={imageUrl} target="_blank" rel="noreferrer" title="Open full size">
             <img src={imageUrl} alt="Receipt photo"
-              className="w-full max-h-[70vh] object-contain rounded-md border border-gray-200 dark:border-gray-700 bg-white" />
+              className="w-full max-h-[70vh] object-contain rounded-xl border border-gray-200 dark:border-gray-700 bg-white" />
           </a>
         ) : (
-          <div className="h-40 flex items-center justify-center rounded-md border border-dashed text-sm text-gray-500">
+          <div className="h-40 flex items-center justify-center rounded-xl border border-dashed border-gray-300 dark:border-gray-700 text-sm text-gray-500">
             Loading photo...
           </div>
         )}
@@ -37,7 +37,7 @@ const ReceiptReview: React.FC<ReceiptReviewProps> = ({ imageUrl, ocrText, warnin
               Recognised text
             </button>
             {showText && (
-              <pre className="mt-2 p-2 max-h-60 overflow-auto rounded bg-gray-50 dark:bg-gray-900 text-xs whitespace-pre-wrap">
+              <pre className="card-muted mt-2 !p-3 max-h-60 overflow-auto font-mono text-xs whitespace-pre-wrap">
                 {ocrText || '(no text found)'}
               </pre>
             )}
@@ -47,7 +47,7 @@ const ReceiptReview: React.FC<ReceiptReviewProps> = ({ imageUrl, ocrText, warnin
 
       <div className="lg:col-span-3">
         {warning && (
-          <p className="mb-4 flex items-start gap-2 p-3 rounded-md text-sm bg-amber-50 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+          <p className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
             <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" /> {warning}
           </p>
         )}

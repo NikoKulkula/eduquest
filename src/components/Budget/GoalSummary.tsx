@@ -13,7 +13,7 @@ interface GoalSummaryProps {
 const Bar: React.FC<{ value: number; max: number; over?: boolean }> = ({ value, max, over }) => (
   <div className="mt-2 h-1.5 w-full rounded-full bg-gray-200 dark:bg-gray-700" aria-hidden="true">
     <div
-      className={`h-1.5 rounded-full ${over ? 'bg-red-500' : 'bg-green-500'}`}
+      className={`h-1.5 rounded-full ${over ? 'bg-red-500' : 'bg-emerald-500'}`}
       style={{ width: `${Math.min(100, max > 0 ? (value / max) * 100 : 0)}%` }}
     />
   </div>
@@ -29,10 +29,10 @@ const GoalSummary: React.FC<GoalSummaryProps> = ({
   const overBudget = spent > budget;
   const left = budget - spent;
 
-  const tile = 'rounded-lg bg-gray-50 dark:bg-gray-900/40 p-3';
+  const tile = 'card-muted !p-3';
   const label = 'text-xs text-gray-500 dark:text-gray-400';
-  const big = 'text-xl font-bold tabular-nums';
-  const good = 'text-green-600 dark:text-green-400';
+  const big = 'font-display text-xl font-bold tabular-nums';
+  const good = 'text-emerald-600 dark:text-emerald-400';
   const bad = 'text-red-600 dark:text-red-400';
 
   return (

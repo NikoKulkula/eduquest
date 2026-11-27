@@ -29,7 +29,7 @@ const DailyGoalEditor: React.FC<DailyGoalEditorProps> = ({ goal, onSave }) => {
   if (!editing) {
     return (
       <button onClick={() => setEditing(true)}
-        className="flex items-center gap-2 text-sm text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+        className="btn btn-soft px-3 py-1.5">
         <Target className="w-4 h-4" />
         {goal === null ? 'Set daily goal' : `Goal ${formatMoney(goal)} / day`}
       </button>
@@ -41,10 +41,10 @@ const DailyGoalEditor: React.FC<DailyGoalEditorProps> = ({ goal, onSave }) => {
       <label htmlFor="daily-goal">Daily goal (€)</label>
       <input id="daily-goal" type="number" min="0" step="0.01" autoFocus value={value}
         onChange={(e) => setValue(e.target.value)} placeholder="e.g. 10"
-        className="w-24 px-2 py-1 border rounded-md dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100" />
-      <button type="submit" className="px-3 py-1 text-white bg-indigo-600 rounded-md hover:bg-indigo-700">Save</button>
+        className="input w-24 px-2.5 py-1.5" />
+      <button type="submit" className="btn btn-primary px-3 py-1.5">Save</button>
       <button type="button" onClick={() => { setEditing(false); setValue(goal ?? ''); }}
-        className="px-2 py-1 text-gray-500 hover:text-gray-700 dark:text-gray-400">Cancel</button>
+        className="btn btn-ghost px-3 py-1.5">Cancel</button>
       {error && <span className="text-red-600 dark:text-red-400">{error}</span>}
     </form>
   );

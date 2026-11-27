@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 
 interface SuggestedQuestionsProps {
   onSelectQuestion: (question: string) => void;
@@ -13,18 +13,16 @@ export const suggestedQuestions = [
 ];
 
 export const SuggestedQuestions: React.FC<SuggestedQuestionsProps> = ({ onSelectQuestion }) => (
-  <div className="p-4 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
-    <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-2">
-      Suggested Questions
-    </h3>
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-      {suggestedQuestions.map((question, index) => (
+  <div className="px-4 pb-1 sm:px-5">
+    <p className="stat-label mb-2">Try asking</p>
+    <div className="flex flex-wrap gap-2">
+      {suggestedQuestions.map((question) => (
         <button
-          key={index}
+          key={question}
           onClick={() => onSelectQuestion(question)}
-          className="text-left text-sm p-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-left text-xs font-medium text-gray-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-200"
         >
-          <BookOpen className="w-4 h-4 inline-block mr-2 text-indigo-500 dark:text-indigo-400" />
+          <Sparkles className="h-3 w-3 text-indigo-500" aria-hidden="true" />
           {question}
         </button>
       ))}

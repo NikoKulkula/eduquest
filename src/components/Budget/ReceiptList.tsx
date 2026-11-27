@@ -21,7 +21,7 @@ const ReceiptList: React.FC<ReceiptListProps> = ({ receipts, onEdit, onDelete })
   }
 
   return (
-    <ul className="divide-y divide-gray-200 dark:divide-gray-700">
+    <ul className="divide-y divide-gray-100 dark:divide-gray-800">
       {receipts.map((r) => {
         const open = openId === r.id;
         return (
@@ -32,8 +32,8 @@ const ReceiptList: React.FC<ReceiptListProps> = ({ receipts, onEdit, onDelete })
                 aria-expanded={open}
                 className="flex flex-1 items-center gap-3 text-left min-w-0"
               >
-                {open ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />}
-                <Store className="w-4 h-4 shrink-0 text-gray-400" />
+                {open ? <ChevronDown className="w-4 h-4 shrink-0 text-gray-400" /> : <ChevronRight className="w-4 h-4 shrink-0 text-gray-400" />}
+                <span className="hidden h-9 w-9 shrink-0 items-center sm:flex justify-center rounded-xl bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400"><Store className="h-4 w-4" /></span>
                 <span className="flex-1 min-w-0">
                   <span className="block truncate font-medium text-gray-900 dark:text-gray-100">{r.store_name}</span>
                   <span className="block text-xs text-gray-500 dark:text-gray-400">
@@ -45,17 +45,17 @@ const ReceiptList: React.FC<ReceiptListProps> = ({ receipts, onEdit, onDelete })
                 <span className="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{formatMoney(r.total)}</span>
               </button>
               <button onClick={() => onEdit(r)} aria-label={`Edit ${r.store_name}`}
-                className="p-1 text-gray-400 hover:text-indigo-500">
+                className="btn-icon h-8 w-8 hover:text-indigo-600 dark:hover:text-indigo-300">
                 <Pencil className="w-4 h-4" />
               </button>
               <button onClick={() => onDelete(r)} aria-label={`Delete ${r.store_name}`}
-                className="p-1 text-gray-400 hover:text-red-500">
+                className="btn-icon h-8 w-8 hover:text-red-600 dark:hover:text-red-400">
                 <Trash2 className="w-4 h-4" />
               </button>
             </div>
 
             {open && (
-              <div className="mt-2 ml-11 text-sm text-gray-600 dark:text-gray-300">
+              <div className="card-muted mt-2 ml-7 !p-3 text-sm text-gray-600 dark:text-gray-300">
                 {r.items.length === 0 ? (
                   <p className="text-gray-500 dark:text-gray-400">Total only, no items.</p>
                 ) : (

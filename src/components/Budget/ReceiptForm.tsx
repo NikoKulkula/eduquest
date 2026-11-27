@@ -56,7 +56,7 @@ const apiError = (err: unknown): string => {
   return 'Could not save the receipt.';
 };
 
-const inputClass = 'w-full px-2 py-1.5 border rounded-md text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100';
+const inputClass = 'input px-2.5 py-1.5';
 
 const ReceiptForm: React.FC<ReceiptFormProps> = ({ categories, initial, draft, onSave, onCancel }) => {
   const [form, setForm] = useState<ReceiptInput>(() =>
@@ -112,27 +112,27 @@ const ReceiptForm: React.FC<ReceiptFormProps> = ({ categories, initial, draft, o
   return (
     <form onSubmit={handleSubmit} className="space-y-4 text-gray-700 dark:text-gray-300">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <label className="text-sm">
+        <label className="text-sm font-medium text-gray-700 dark:text-gray-300 [&>*]:mt-1">
           Store *
           <input className={inputClass} required maxLength={200} value={form.store_name}
             onChange={(e) => set('store_name', e.target.value)} placeholder="e.g. K-Market Kauppakatu" />
         </label>
-        <label className="text-sm">
+        <label className="text-sm font-medium text-gray-700 dark:text-gray-300 [&>*]:mt-1">
           Chain
           <input className={inputClass} maxLength={100} value={form.store_chain ?? ''}
             onChange={(e) => set('store_chain', e.target.value)} placeholder="e.g. K-Market" />
         </label>
-        <label className="text-sm">
+        <label className="text-sm font-medium text-gray-700 dark:text-gray-300 [&>*]:mt-1">
           Date *
           <input type="date" className={inputClass} required value={form.purchase_date}
             onChange={(e) => set('purchase_date', e.target.value)} />
         </label>
-        <label className="text-sm">
+        <label className="text-sm font-medium text-gray-700 dark:text-gray-300 [&>*]:mt-1">
           Time
           <input type="time" className={inputClass} value={form.purchase_time ?? ''}
             onChange={(e) => set('purchase_time', e.target.value)} />
         </label>
-        <label className="text-sm">
+        <label className="text-sm font-medium text-gray-700 dark:text-gray-300 [&>*]:mt-1">
           Payment
           <select className={inputClass} value={form.payment_method ?? ''}
             onChange={(e) => set('payment_method', (e.target.value || null) as PaymentMethod | null)}>
@@ -143,7 +143,7 @@ const ReceiptForm: React.FC<ReceiptFormProps> = ({ categories, initial, draft, o
             <option value="other">Other</option>
           </select>
         </label>
-        <label className="text-sm">
+        <label className="text-sm font-medium text-gray-700 dark:text-gray-300 [&>*]:mt-1">
           Total (EUR){hasItems ? '' : ' *'}
           <input type="number" step="0.01" className={inputClass} required={!hasItems}
             value={form.total ?? ''} onChange={(e) => set('total', e.target.value)}
@@ -164,7 +164,7 @@ const ReceiptForm: React.FC<ReceiptFormProps> = ({ categories, initial, draft, o
               </button>
             )}
             <button type="button" onClick={() => set('items', [...form.items, emptyItem()])}
-              className="flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+              className="btn btn-soft px-3 py-1.5">
               <Plus className="w-4 h-4" /> Add item
             </button>
           </div>
@@ -236,22 +236,22 @@ const ReceiptForm: React.FC<ReceiptFormProps> = ({ categories, initial, draft, o
         )}
 
         {totalMismatch && (
-          <p className="mt-2 flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
+          <p className="mt-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
             <AlertTriangle className="w-4 h-4" />
             Items add up to {formatMoney(itemsSum)} but the total is {formatMoney(form.total)}. A line may be missing.
           </p>
         )}
       </div>
 
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="alert-error">{error}</p>}
 
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
         <button type="button" onClick={onCancel}
-          className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600">
+          className="btn btn-secondary">
           Cancel
         </button>
         <button type="submit" disabled={saving}
-          className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:opacity-50">
+          className="btn btn-primary">
           {saving ? 'Saving...' : 'Save receipt'}
         </button>
       </div>
