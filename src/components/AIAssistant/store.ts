@@ -8,7 +8,8 @@ export const useAIStore = create<AIState>((set, get) => ({
   messages: [
     {
       role: 'assistant',
-      content: 'Hello! I\'m your AI course assistant. I can help you plan your studies based on your completed courses. What would you like to know?',
+      content: 'Hello! I\'m your EduQuest study assistant. I know your completed courses and upcoming calendar tasks, so I can help you plan your studies. What would you like to know?',
+      localOnly: true,
     },
   ],
   isLoading: false,
@@ -30,14 +31,12 @@ export const useAIStore = create<AIState>((set, get) => ({
     }));
 
     try {
-      // The API builds the prompt and forwards it to Ollama (token added by the api client)
-      const response = await api.post('/ai/chat', {
-        message: content,
-        completedCourses: state.completedCourses.map(({ course_name, credits }) => ({
-          course_name,
-          credits,
-        })),
-      });
+      // The server adds the student's own data from the database and builds the prompt.
+      // Only the real conversation goes along as history: no greeting, no error messages.
+      const history = state.messages
+        .filter((m) => !m.localOnly)
+        .map(({ role, content }) => ({ role, content }));
+      const response = await api.post('/ai/chat', { message: content, history });
 
       const assistantMessage: Message = {
         role: 'assistant',
@@ -64,7 +63,8 @@ export const useAIStore = create<AIState>((set, get) => ({
           ...state.messages,
           {
             role: 'assistant',
-            content: `I apologize, but I encountered an error: ${errorMessage}. Please ensure the AI service is properly configured and running.`,
+            content: `Sorry, something went wrong: ${errorMessage}. Please try again in a moment.`,
+            localOnly: true,
           },
         ],
         isLoading: false,
