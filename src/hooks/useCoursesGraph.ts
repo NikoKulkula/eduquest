@@ -74,7 +74,6 @@ export const useCoursesGraph = ({
       .sort((a, b) => a - b);
 
     // Create nodes with improved layout
-    let nodeIndex = 0;
     sortedPeriods.forEach((period, periodIndex) => {
       const periodCourses = coursesByPeriod[period];
       
@@ -102,7 +101,6 @@ export const useCoursesGraph = ({
           }
         };
         nodes.push(node);
-        nodeIndex++;
 
         // Create edges to next period's courses
         if (periodIndex < sortedPeriods.length - 1) {
