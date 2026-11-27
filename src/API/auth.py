@@ -14,6 +14,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 JWT_ALGORITHM = 'HS256'
 JWT_EXPIRE_MINUTES = int(os.getenv('JWT_EXPIRE_MINUTES', '480'))  # 8 hours
+# Tolerated clock difference. Docker Desktop's VM clock drifts and is corrected in jumps;
+# without leeway a fresh token can look 'issued in the future' and get rejected.
+JWT_LEEWAY_SECONDS = 120
 
 # auto_error=False so a missing header gives our own 401 instead of FastAPI's 403
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -52,7 +55,8 @@ def get_current_user_id(
     if credentials is None:
         raise _unauthorized("Not authenticated")
     try:
-        payload = jwt.decode(credentials.credentials, get_jwt_secret(), algorithms=[JWT_ALGORITHM])
+        payload = jwt.decode(credentials.credentials, get_jwt_secret(), algorithms=[JWT_ALGORITHM],
+                             leeway=JWT_LEEWAY_SECONDS)
         return int(payload['sub'])
     except jwt.ExpiredSignatureError:
         raise _unauthorized("Session expired, please log in again")

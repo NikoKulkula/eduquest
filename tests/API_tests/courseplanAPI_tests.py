@@ -209,3 +209,17 @@ def test_register_rejects_malformed_class_id(class_id):
 def test_register_rejects_short_password():
     response = client.post('/auth/register', json={**REGISTER_BODY, 'password': '1'})
     assert response.status_code == 422
+
+
+def test_token_from_a_slightly_ahead_clock_is_accepted(monkeypatch):
+    # Docker Desktop's clock can jump: a fresh token may look issued a minute in the future
+    future = datetime.now(timezone.utc) + timedelta(seconds=60)
+    token = jwt.encode({'sub': '1', 'iat': future, 'exp': future + timedelta(hours=1)}, TEST_SECRET, algorithm='HS256')
+
+    async def fake_update(user_id, data):
+        return {'id': user_id, 'name': data['name'], 'email': data['email'], 'course_link': None}
+
+    monkeypatch.setattr(api_module, 'update_user_profile', fake_update)
+    response = client.put('/users/1', json={'name': 'X', 'email': 'x@example.com'},
+                          headers={'Authorization': f'Bearer {token}'})
+    assert response.status_code == 200
