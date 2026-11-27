@@ -227,6 +227,12 @@ def exec_scraping(url='https://opinto-opas.kamk.fi/'):
     creates json object
     """
     links = get_links(url)  # Get the list of links
+    if not links:
+        raise RuntimeError(
+            f"No course links found at {url}. The site may block automated "
+            "requests (it currently shows a JavaScript browser check). "
+            "Seed the database instead: python -m modules.populate_db data/seed_courseplans.json"
+        )
     data = {}
 
    

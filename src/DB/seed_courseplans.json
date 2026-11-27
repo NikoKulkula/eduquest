@@ -1,0 +1,35 @@
+{
+  "TTK25SD": {
+    "info": {
+      "start period": "Syksy 2025",
+      "total_ects": 210,
+      "duration_years": 3.5
+    },
+    "TT00CM42": {
+      "name": "Opiskelu ammattikorkeakoulussa ja osaajana kehittyminen",
+      "periods": [
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23
+      ],
+      "ects": "3",
+      "href": "https://opinto-opas.kamk.fi/68146/fi/68530/68531/635/0/27735"
+    },
+    "TT00CM43": {
+      "name": "Office kunnolla vauhtiin",
+      "periods": [
+        14,
+        15
+      ],
+      "ects": "3",
+      "href": "https://opinto-opas.kamk.fi/68146/fi/68530/68531/635/0/27736"
+    }
+  }
+}
