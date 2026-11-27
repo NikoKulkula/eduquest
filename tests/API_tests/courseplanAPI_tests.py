@@ -241,7 +241,6 @@ REGISTER_BODY = {'name': 'Test', 'email': 'test@example.com',
 
 
 @pytest.mark.parametrize('db_error,status,message', [
-    (asyncpg.ForeignKeyViolationError, 400, "Unknown class 'TTK25SD'"),
     (asyncpg.UniqueViolationError, 409, 'An account with this email already exists'),
     (asyncpg.CheckViolationError, 400, 'Invalid email address'),
     (RuntimeError, 500, 'Registration failed, please try again'),
@@ -255,6 +254,26 @@ def test_register_maps_db_errors_to_safe_messages(monkeypatch, db_error, status,
     assert response.status_code == status
     assert response.json()['detail'] == message
     assert 'users_class_id_fkey' not in response.text   # no DB internals leak out
+
+
+def test_register_accepts_class_not_in_database_and_normalizes_it(monkeypatch):
+    saved = {}
+
+    async def fake_create_user(user_data):
+        saved.update(user_data)
+        return {'id': 1, 'name': 'Test', 'email': 'test@example.com', 'class_id': user_data['class_id']}
+
+    monkeypatch.setattr(api_module, 'create_user', fake_create_user)
+    response = client.post('/auth/register', json={**REGISTER_BODY, 'classId': ' ttv22sai '})
+    assert response.status_code == 200
+    assert saved['class_id'] == 'TTV22SAI'
+    assert response.json()['user']['classId'] == 'TTV22SAI'
+
+
+@pytest.mark.parametrize('class_id', ['', 'x', 'TTV 22', 'TTV22SAI;DROP', 'A' * 21])
+def test_register_rejects_malformed_class_id(class_id):
+    response = client.post('/auth/register', json={**REGISTER_BODY, 'classId': class_id})
+    assert response.status_code == 422
 
 
 def test_register_rejects_short_password():

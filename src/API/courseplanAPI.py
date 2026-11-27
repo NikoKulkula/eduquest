@@ -8,7 +8,8 @@ import logging
 import asyncio
 import os
 import httpx
-from pydantic import Field
+import re
+from pydantic import Field, field_validator
 from modules.db_functions import (
     get_course_plan, get_classes, get_class_info, 
     get_info, create_user, update_user_profile,
@@ -35,13 +36,23 @@ class LoginData(BaseModel):
     password: str
 
 PASSWORD_MIN_LENGTH = 8
+CLASS_ID_PATTERN = re.compile(r'[A-Z0-9-]{2,20}')
 
 
 class RegisterData(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     email: str = Field(max_length=254)
     password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=72)  # bcrypt uses max 72 bytes
-    classId: str = Field(min_length=1, max_length=50)
+    classId: str
+
+    @field_validator('classId')
+    @classmethod
+    def normalize_class_id(cls, value: str) -> str:
+        # ' ttv22sai ' and 'TTV22SAI' must be the same class, or the curriculum won't match later
+        value = value.strip().upper()
+        if not CLASS_ID_PATTERN.fullmatch(value):
+            raise ValueError('Class ID must be 2-20 letters, digits or dashes, e.g. TTV22SAI')
+        return value
 
 class UpdateUserData(BaseModel):
     name: str
@@ -161,8 +172,6 @@ async def register(data: RegisterData):
         user = await create_user(user_data)
         return user_response(user)
     # Map database errors to messages that are safe to show to the user
-    except asyncpg.ForeignKeyViolationError:
-        raise HTTPException(status_code=400, detail=f"Unknown class '{data.classId}'")
     except asyncpg.UniqueViolationError:
         raise HTTPException(status_code=409, detail="An account with this email already exists")
     except asyncpg.CheckViolationError:

@@ -32,7 +32,8 @@ CREATE TABLE users (
     email TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     name TEXT NOT NULL,
-    class_id TEXT REFERENCES classes(class_id),
+    -- Free text on purpose: the class's courses may be added to the database later
+    class_id TEXT NOT NULL,
     course_link TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
