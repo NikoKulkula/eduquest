@@ -18,7 +18,10 @@ from modules.db_functions import (
 from modules.course_fetcher import fetch_completed_courses
 from API.auth import create_access_token, get_current_user_id, require_same_user
 from API.rate_limit import limit_ai, limit_auth
-logging.basicConfig(level=logging.DEBUG)
+# INFO by default; DEBUG only when explicitly asked for (LOG_LEVEL=DEBUG in .env)
+logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO').upper())
+# urllib3 logs full request URLs at DEBUG, which would include Koski share links
+logging.getLogger('urllib3').setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 app = FastAPI()
 
@@ -215,15 +218,13 @@ async def login(data: LoginData):
 @app.put("/users/{user_id}")
 async def update_user(user_id: int, data: dict, current_user_id: int = Depends(get_current_user_id)):
     require_same_user(user_id, current_user_id)
-    logger.debug(f"Updating user {user_id} with data: {data}")
     try:
         updated_user = await update_user_profile(user_id, data)
-        logger.debug(f"User updated: {updated_user}")
         
         if 'courseLink' in data and data['courseLink']:
             try:
-                logger.debug(f"Fetching completed courses from: {data['courseLink']}")
-                completed_courses = fetch_completed_courses(data['courseLink'])
+                # requests is blocking: run it in a thread so other API calls keep working
+                completed_courses = await asyncio.to_thread(fetch_completed_courses, data['courseLink'])
                 logger.debug(f"Found {len(completed_courses)} completed courses")
                 
                 await save_completed_courses(user_id, completed_courses)

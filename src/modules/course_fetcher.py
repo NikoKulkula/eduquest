@@ -3,23 +3,25 @@ from typing import List, Dict, Any
 import json
 import logging
 
-# Configure logging
-logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
+
+# Koski can be slow; never let one request hang forever
+KOSKI_TIMEOUT_SECONDS = 15
 
 def fetch_completed_courses(url: str) -> List[Dict[str, Any]]:
     """
     Fetches completed courses from Opintopolku API for a specific user.
+
+    The share link gives access to the student's records, so neither the
+    link nor course details are logged.
     """
-    logger.debug(f"Fetching completed courses from URL: {url}")
     
     try:
         # Extract the unique identifier from the URL
         unique_id = url.split('/')[-1]
         api_url = f"https://opintopolku.fi/koski/api/opinnot/{unique_id}"
-        logger.debug(f"Constructed API URL: {api_url}")
-        
-        response = requests.get(api_url)
+
+        response = requests.get(api_url, timeout=KOSKI_TIMEOUT_SECONDS)
         logger.debug(f"API response status code: {response.status_code}")
         
         if response.status_code != 200:
@@ -50,15 +52,15 @@ def fetch_completed_courses(url: str) -> List[Dict[str, Any]]:
                             'completion_date': arviointi[0].get('päivä', ''),
                         }
                         
-                        logger.debug(f"Processed course: {course}")
-                        
                         if course['course_name'] and course['credits'] > 0:
                             completed_courses.append(course)
-                            logger.debug(f"Added course to completed courses: {course['course_name']}")
         
         logger.info(f"Successfully fetched {len(completed_courses)} completed courses")
         return completed_courses
         
+    except requests.Timeout:
+        logger.error("Opintopolku did not respond within %s s", KOSKI_TIMEOUT_SECONDS)
+        raise Exception("Opintopolku did not respond in time, please try again later")
     except requests.RequestException as e:
         logger.error(f"Network error: {str(e)}")
         raise Exception(f"Network error: {str(e)}")
