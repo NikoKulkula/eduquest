@@ -7,7 +7,6 @@ from datetime import datetime, timedelta, timezone
 
 import asyncpg
 import bcrypt
-import httpx
 import jwt
 import pytest
 from fastapi.testclient import TestClient
@@ -119,80 +118,11 @@ def test_login_rejects_bad_credentials(monkeypatch, user, password):
     assert response.status_code == 401
 
 
-# --- AI proxy ----------------------------------------------------------------
-
-class FakeAsyncClient:
-    """Replaces httpx.AsyncClient; records the request and returns a canned reply."""
-    last_request = None
-    error = None
-
-    def __init__(self, *args, **kwargs):
-        pass
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *exc):
-        return False
-
-    async def post(self, url, json):
-        FakeAsyncClient.last_request = {'url': url, 'json': json}
-        if FakeAsyncClient.error:
-            raise FakeAsyncClient.error
-        return httpx.Response(200, json={'response': 'Hello student'},
-                              request=httpx.Request('POST', url))
-
-
-@pytest.fixture
-def fake_ollama(monkeypatch):
-    FakeAsyncClient.last_request = None
-    FakeAsyncClient.error = None
-    monkeypatch.setattr(api_module.httpx, 'AsyncClient', FakeAsyncClient)
-    return FakeAsyncClient
-
-
-def test_ai_chat_builds_prompt_on_server(fake_ollama):
-    response = client.post('/ai/chat', headers=auth_header(), json={
-        'message': 'What next?',
-        'completedCourses': [{'course_name': 'Python basics', 'credits': 5}],
-    })
-    assert response.status_code == 200
-    assert response.json() == {'response': 'Hello student'}
-
-    sent = fake_ollama.last_request
-    assert sent['url'].endswith('/api/generate')
-    assert sent['json']['model'] == api_module.OLLAMA_MODEL
-    assert 'Python basics (5.0 ECTS)' in sent['json']['prompt']
-    assert 'What next?' in sent['json']['prompt']
-
-
-@pytest.mark.parametrize('body', [
-    {'message': ''},
-    {'message': 'x' * 2001},
-    {'message': 'hi', 'model': 'something-else', 'completedCourses': 'not a list'},
-])
-def test_ai_chat_validates_input(fake_ollama, body):
-    response = client.post('/ai/chat', json=body, headers=auth_header())
-    assert response.status_code == 422
-    assert fake_ollama.last_request is None
-
-
-@pytest.mark.parametrize('error,status', [
-    (httpx.ConnectError('down'), 502),
-    (httpx.ReadTimeout('slow'), 504),
-])
-def test_ai_chat_reports_ollama_errors(fake_ollama, error, status):
-    fake_ollama.error = error
-    response = client.post('/ai/chat', json={'message': 'hi'}, headers=auth_header())
-    assert response.status_code == status
-
-
 # --- Authorization -----------------------------------------------------------
 
 PROTECTED = [
     ('put', '/users/1', {'name': 'X', 'email': 'x@example.com'}),
     ('get', '/users/1/completed-courses', None),
-    ('post', '/ai/chat', {'message': 'hi'}),
 ]
 
 
@@ -212,7 +142,7 @@ def expired_token():
     {'Authorization': f'Bearer {forged_token()}'},        # wrong signature
     {'Authorization': f'Bearer {expired_token()}'},       # expired
 ])
-def test_protected_routes_require_valid_token(fake_ollama, method, url, body, headers):
+def test_protected_routes_require_valid_token(method, url, body, headers):
     response = client.request(method, url, json=body, headers=headers)
     assert response.status_code == 401
 

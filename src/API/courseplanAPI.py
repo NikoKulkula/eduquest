@@ -7,7 +7,6 @@ import bcrypt
 import logging
 import asyncio
 import os
-import httpx
 import re
 from pydantic import Field, field_validator
 from modules.db_functions import (
@@ -17,9 +16,10 @@ from modules.db_functions import (
 )
 from modules.course_fetcher import fetch_completed_courses
 from API.auth import create_access_token, get_current_user_id, require_same_user
-from API.rate_limit import limit_ai, limit_auth
+from API.rate_limit import limit_auth
 from API.calendar import router as calendar_router
 from API.budget import router as budget_router
+from API.assistant import router as assistant_router
 # INFO by default; DEBUG only when explicitly asked for (LOG_LEVEL=DEBUG in .env)
 logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO').upper())
 # urllib3 logs full request URLs at DEBUG, which would include Koski share links
@@ -38,6 +38,7 @@ app.add_middleware(
 
 app.include_router(calendar_router)
 app.include_router(budget_router)
+app.include_router(assistant_router)
 
 class LoginData(BaseModel):
     email: str
@@ -67,21 +68,6 @@ class UpdateUserData(BaseModel):
     email: str
     courseLink: Optional[HttpUrl] = None
 
-class AIChatCourse(BaseModel):
-    course_name: str = Field(max_length=200)
-    credits: float
-
-
-class AIChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=2000)
-    completedCourses: List[AIChatCourse] = Field(default_factory=list, max_length=300)
-
-
-OLLAMA_URL = os.getenv('OLLAMA_URL', 'http://localhost:11434')
-OLLAMA_MODEL = os.getenv('OLLAMA_MODEL', 'llama3.2')
-OLLAMA_TIMEOUT = float(os.getenv('OLLAMA_TIMEOUT', '120'))
-
-
 def user_response(user: dict) -> dict:
     """Same user shape for login and register (camelCase, as the frontend expects)."""
     return {
@@ -94,19 +80,6 @@ def user_response(user: dict) -> dict:
         },
         'token': create_access_token(user['id']),
     }
-
-
-def build_ai_prompt(courses: List[AIChatCourse], message: str) -> str:
-    """Builds the course assistant prompt on the server so clients cannot change it."""
-    courses_list = "\n".join(f"- {c.course_name} ({c.credits} ECTS)" for c in courses) or "- (none yet)"
-    return (
-        "You are an AI course assistant helping a student with their educational journey.\n"
-        "The student has completed the following courses:\n\n"
-        f"{courses_list}\n\n"
-        "Based on this information, provide personalized advice about their question:\n"
-        f"{message}\n\n"
-        "Keep your responses friendly, encouraging, and focused on the student's academic growth."
-    )
 
 
 class CompletedCourse(BaseModel):
@@ -142,26 +115,6 @@ def read_course_info(course_id: str):
     data = asyncio.run(get_info(course_id))
     logger.debug(f"Retrieved course info: {data}")
     return data
-@app.post("/ai/chat")
-async def ai_chat(data: AIChatRequest, current_user_id: int = Depends(limit_ai)):
-    """Proxies a chat message to Ollama. The browser never talks to Ollama directly."""
-    payload = {
-        'model': OLLAMA_MODEL,
-        'prompt': build_ai_prompt(data.completedCourses, data.message),
-        'stream': False,
-    }
-    try:
-        async with httpx.AsyncClient(timeout=OLLAMA_TIMEOUT) as client:
-            response = await client.post(f"{OLLAMA_URL}/api/generate", json=payload)
-            response.raise_for_status()
-    except httpx.TimeoutException:
-        raise HTTPException(status_code=504, detail="AI service timed out")
-    except httpx.HTTPError as e:
-        logger.error("Ollama request failed: %s", e)
-        raise HTTPException(status_code=502, detail="AI service unavailable")
-    return {'response': response.json().get('response', '')}
-
-
 @app.post("/auth/register", dependencies=[Depends(limit_auth)])
 async def register(data: RegisterData):
     try:

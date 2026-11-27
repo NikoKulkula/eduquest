@@ -1,0 +1,57 @@
+"""
+What the AI assistant knows about the student, read from the database.
+
+The assistant never takes these facts from the browser: they come from the
+user's own records, identified by the JWT.
+"""
+from datetime import date, timedelta
+
+from DB.connect import get_connect
+
+UPCOMING_DAYS = 14
+MAX_COMPLETED = 100
+MAX_CURRICULUM = 60
+MAX_EVENTS = 20
+
+
+async def load_student_context(user_id: int, today: date | None = None) -> dict:
+    today = today or date.today()
+    conn = await get_connect()
+    try:
+        user = await conn.fetchrow("SELECT name, class_id FROM users WHERE id = $1", user_id)
+        completed = await conn.fetch(
+            """
+            SELECT course_name, credits, institution, completion_date
+            FROM completed_courses WHERE user_id = $1
+            ORDER BY completion_date DESC LIMIT $2
+            """,
+            user_id, MAX_COMPLETED,
+        )
+        events = await conn.fetch(
+            """
+            SELECT title, event_date, event_type FROM calendar_events
+            WHERE user_id = $1 AND NOT completed AND event_date BETWEEN $2 AND $3
+            ORDER BY event_date LIMIT $4
+            """,
+            user_id, today, today + timedelta(days=UPCOMING_DAYS), MAX_EVENTS,
+        )
+        curriculum = []
+        if user and user['class_id']:
+            curriculum = await conn.fetch(
+                """
+                SELECT course_id, name, ects, periods FROM courses
+                WHERE class_id = $1 ORDER BY periods[1] NULLS LAST, name LIMIT $2
+                """,
+                user['class_id'], MAX_CURRICULUM,
+            )
+    finally:
+        await conn.close()
+
+    return {
+        'today': today,
+        'name': user['name'] if user else None,
+        'class_id': user['class_id'] if user else None,
+        'completed': [dict(r) for r in completed],
+        'events': [dict(r) for r in events],
+        'curriculum': [dict(r) for r in curriculum],
+    }
