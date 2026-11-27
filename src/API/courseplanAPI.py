@@ -15,6 +15,7 @@ from modules.db_functions import (
 )
 from modules.course_fetcher import fetch_completed_courses
 from API.auth import create_access_token, get_current_user_id, require_same_user
+from API.rate_limit import limit_ai, limit_auth
 logging.basicConfig(level=logging.DEBUG)
 logger = logging.getLogger(__name__)
 app = FastAPI()
@@ -119,7 +120,7 @@ def read_course_info(course_id: str):
     logger.debug(f"Retrieved course info: {data}")
     return data
 @app.post("/ai/chat")
-async def ai_chat(data: AIChatRequest, current_user_id: int = Depends(get_current_user_id)):
+async def ai_chat(data: AIChatRequest, current_user_id: int = Depends(limit_ai)):
     """Proxies a chat message to Ollama. The browser never talks to Ollama directly."""
     payload = {
         'model': OLLAMA_MODEL,
@@ -138,7 +139,7 @@ async def ai_chat(data: AIChatRequest, current_user_id: int = Depends(get_curren
     return {'response': response.json().get('response', '')}
 
 
-@app.post("/auth/register")
+@app.post("/auth/register", dependencies=[Depends(limit_auth)])
 async def register(data: RegisterData):
     try:
         # Hash the password
@@ -158,7 +159,7 @@ async def register(data: RegisterData):
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-@app.post("/auth/login")
+@app.post("/auth/login", dependencies=[Depends(limit_auth)])
 async def login(data: LoginData):
     try:
         conn = await get_connect()
