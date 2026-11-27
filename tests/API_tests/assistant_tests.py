@@ -132,3 +132,84 @@ def test_facts_when_student_has_no_data():
                                             'completed': [], 'events': [], 'curriculum': []})
     assert 'none imported yet' in prompt
     assert 'UPCOMING TASKS: none' in prompt
+
+
+# --- Topic guard ------------------------------------------------------------------
+
+import json  # noqa: E402
+
+
+class GuardedOllama(FakeOllama):
+    """First call = classifier (returns the verdict below), second call = the chat answer."""
+    verdict = None
+    calls = []
+
+    async def post(self, url, json):
+        GuardedOllama.calls.append(json)
+        if 'format' in json:   # the classifier asks for structured output
+            content = __import__('json').dumps(GuardedOllama.verdict)
+        else:
+            content = 'Model answer'
+        return httpx.Response(200, json={'message': {'role': 'assistant', 'content': content}},
+                              request=httpx.Request('POST', url))
+
+
+@pytest.fixture
+def guarded(monkeypatch, ollama):
+    GuardedOllama.calls = []
+    monkeypatch.setattr(assistant.httpx, 'AsyncClient', GuardedOllama)
+    return GuardedOllama
+
+
+@pytest.mark.parametrize('topic,message,expected', [
+    ('homework', 'Write me an essay', "Writing essays or assignments isn't something I can help with"),
+    ('programming', 'miksi koodini antaa virheen KeyError?', 'Ohjelmointiapu ei kuulu'),
+    ('off_topic', 'Kuka on Suomen presidentti?', 'Tämä ei kuulu siihen'),
+])
+def test_blocked_topics_get_a_fixed_reply_and_the_model_never_answers(guarded, topic, message, expected):
+    guarded.verdict = {'topic': topic}
+    response = client.post('/ai/chat', json={'message': message}, headers=auth())
+    assert response.json()['response'].startswith(expected)
+    assert len(guarded.calls) == 1   # only the classifier ran
+
+
+@pytest.mark.parametrize('topic', ['in_scope', 'wellbeing'])
+def test_allowed_topics_reach_the_model(guarded, topic):
+    guarded.verdict = {'topic': topic, 'language': 'fi'}
+    response = client.post('/ai/chat', json={'message': 'Mitä opiskelen seuraavaksi?'}, headers=auth())
+    assert response.json()['response'] == 'Model answer'
+    assert len(guarded.calls) == 2
+
+
+@pytest.mark.parametrize('verdict', [{'topic': 'nonsense'}, {'language': 'fi'}, 'not json'])
+def test_broken_classifier_falls_back_to_the_model(guarded, verdict):
+    guarded.verdict = verdict
+    response = client.post('/ai/chat', json={'message': 'hi'}, headers=auth())
+    assert response.json()['response'] == 'Model answer'
+
+
+def test_classifier_sees_the_conversation_for_short_replies(guarded):
+    # 'kyllä' alone looks off topic; with the previous answer it clearly continues the conversation
+    guarded.verdict = {'topic': 'in_scope', 'language': 'fi'}
+    history = [
+        {'role': 'user', 'content': 'Mitä minun sopisi opiskella seuraavaksi?'},
+        {'role': 'assistant', 'content': 'Haluatko, että tarkastelen tarkemmin, mitkä kurssit sopisivat?'},
+    ]
+    client.post('/ai/chat', json={'message': 'kyllä', 'history': history}, headers=auth())
+    classifier_messages = guarded.calls[0]['messages']
+    sent = [m['content'] for m in classifier_messages]
+    assert 'Haluatko, että tarkastelen tarkemmin, mitkä kurssit sopisivat?' in ' '.join(sent)
+    assert classifier_messages[-1] == {'role': 'user', 'content': 'kyllä'}
+
+
+
+@pytest.mark.parametrize('message,history,expected', [
+    ('miksi koodini antaa virheen KeyError?', [], 'fi'),     # Finnish despite an English error name
+    ('Kuka on Suomen presidentti?', [], 'fi'),
+    ('What is the capital of France?', [], 'en'),
+    ('ok', [{'role': 'user', 'content': 'Mitä opiskelen seuraavaksi?'}], 'fi'),   # follows the conversation
+    ('ok', [{'role': 'user', 'content': 'What should I study next?'}], 'en'),
+])
+def test_detect_language(message, history, expected):
+    msgs = [assistant.ChatMessage(**m) for m in history]
+    assert assistant.detect_language(message, msgs) == expected

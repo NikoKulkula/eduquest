@@ -47,7 +47,7 @@ A photo of a receipt is turned into an editable draft in about one second on a r
 
 ### Testing
 
-The backend has 76 test functions (133 test cases) covering the API, authorisation, validation, rate limits, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
+The backend has 84 test functions (143 test cases) covering the API, authorisation, validation, rate limits, the AI assistant's topic check, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
 
 ## Architecture
 

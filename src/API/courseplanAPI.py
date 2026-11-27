@@ -25,7 +25,20 @@ logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO').upper())
 # urllib3 logs full request URLs at DEBUG, which would include Koski share links
 logging.getLogger('urllib3').setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
-app = FastAPI()
+from contextlib import asynccontextmanager
+
+from API.assistant import warm_up_model
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Load the language model in the background so the API is ready at once
+    task = asyncio.create_task(warm_up_model())
+    yield
+    task.cancel()
+
+
+app = FastAPI(lifespan=lifespan)
 
 # Enable CORS
 app.add_middleware(
