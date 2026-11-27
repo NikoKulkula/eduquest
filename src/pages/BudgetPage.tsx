@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import Modal from '../components/Modal';
-import DailySpendingChart from '../components/Budget/DailySpendingChart';
+import DailySpendingChart, { DayPoint } from '../components/Budget/DailySpendingChart';
+import DailyGoalEditor from '../components/Budget/DailyGoalEditor';
+import GoalSummary from '../components/Budget/GoalSummary';
 import ReceiptForm from '../components/Budget/ReceiptForm';
 import ReceiptList from '../components/Budget/ReceiptList';
 import {
@@ -15,6 +17,7 @@ const BudgetPage = () => {
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [daily, setDaily] = useState<DailyTotal[]>([]);
   const [categories, setCategories] = useState<string[]>(['Other']);
+  const [goal, setGoal] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // undefined = form closed, null = new receipt, Receipt = editing
@@ -41,6 +44,7 @@ const BudgetPage = () => {
   useEffect(() => {
     load();
     budgetApi.categories().then(setCategories).catch(() => undefined);
+    budgetApi.getGoal().then(setGoal).catch(() => undefined);
   }, [load]);
 
   const handleSave = async (input: ReceiptInput) => {
@@ -67,6 +71,19 @@ const BudgetPage = () => {
   const thisMonth = receipts.filter((r) => r.purchase_date.startsWith(monthPrefix));
   const monthTotal = sumMoney(thisMonth.map((r) => r.total));
   const last30Total = sumMoney(daily.map((d) => d.total));
+
+  // One point per day; days without receipts count as 0 € spent
+  const series: DayPoint[] = useMemo(() => {
+    const byDay = new Map(daily.map((d) => [d.day, Number(d.total)]));
+    const today = new Date();
+    return Array.from({ length: CHART_DAYS }, (_, i) => {
+      const key = toDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - (CHART_DAYS - 1 - i)));
+      return { key, total: byDay.get(key) ?? 0 };
+    });
+  }, [daily]);
+
+  const goalNumber = goal === null ? null : Number(goal);
+  const daysOnTarget = goalNumber === null ? 0 : series.filter((d) => d.total <= goalNumber).length;
 
   return (
     <div className="container mx-auto px-4 py-12">
@@ -100,8 +117,18 @@ const BudgetPage = () => {
       </div>
 
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 mb-6 text-gray-600 dark:text-gray-300">
-        <h2 className="text-lg font-semibold mb-4 text-gray-900 dark:text-gray-100">Daily spending</h2>
-        <DailySpendingChart data={daily} days={CHART_DAYS} />
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Daily spending</h2>
+          <DailyGoalEditor goal={goal} onSave={async (g) => setGoal(await budgetApi.setGoal(g))} />
+        </div>
+
+        {goalNumber !== null && (
+          <GoalSummary goal={goalNumber} days={CHART_DAYS} daysWithinGoal={daysOnTarget}
+            spent={Number(last30Total)}
+            monthSpent={Number(monthTotal)} monthDaysElapsed={new Date().getDate()} />
+        )}
+
+        <DailySpendingChart series={series} goal={goalNumber} />
       </div>
 
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">

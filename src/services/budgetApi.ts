@@ -72,4 +72,10 @@ export const budgetApi = {
   async daily(start?: string, end?: string): Promise<DailyTotal[]> {
     return (await api.get<DailyTotal[]>('/budget/summary/daily', { params: { start, end } })).data;
   },
+  async getGoal(): Promise<Money | null> {
+    return (await api.get<{ daily_goal: Money | null }>('/budget/goal')).data.daily_goal;
+  },
+  async setGoal(goal: Money | null): Promise<Money | null> {
+    return (await api.put<{ daily_goal: Money | null }>('/budget/goal', { daily_goal: goal })).data.daily_goal;
+  },
 };
