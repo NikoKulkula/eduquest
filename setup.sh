@@ -10,15 +10,28 @@ log() {
 
 log "Starting setup process..."
 
+if [ ! -f .env ]; then
+  log "ERROR: .env not found. Run: cp .env.example .env and set POSTGRES_PASSWORD"
+  exit 1
+fi
+# shellcheck disable=SC1091
+source .env
+
 # Step 1: Build and start Docker containers
+# Pass --reset to wipe the database volume and start from scratch.
+if [ "${1:-}" = "--reset" ]; then
+  log "--reset given: removing containers AND database volume..."
+  docker compose down -v
+else
+  docker compose down
+fi
 log "Building and starting Docker containers..."
-docker compose down -v  # Clean up any existing containers and volumes
 docker compose build
 docker compose up -d
 
 # Step 2: Wait for database to be ready
 log "Waiting for database to be ready..."
-until docker compose exec db pg_isready -h localhost -p 5432 -U kunt; do
+until docker compose exec db pg_isready -h localhost -p 5432 -U "$POSTGRES_USER"; do
   log "Database is not ready yet..."
   sleep 2
 done
