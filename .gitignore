@@ -44,5 +44,5 @@ node_modules/
 .env
 config.yaml
 
-# Per-machine Docker Compose overrides (e.g. no NVIDIA GPU)
+# Per-machine Docker Compose overrides (personal tweaks, never shared)
 docker-compose.override.yml

@@ -87,15 +87,11 @@ Ollama is only reachable inside the Docker network; the browser never talks to i
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose)
 - Git, and a Bash shell for the setup script (Git Bash on Windows)
 
-The first build downloads the Gemma 3 4B model, about 3.4 GB. Ollama uses an NVIDIA GPU (see `docker-compose.yml`). On a machine without one (for example with an AMD card), create a `docker-compose.override.yml` next to it; Compose picks it up automatically and the file is git-ignored:
+The first build downloads the Gemma 3 4B model, about 3.4 GB. `setup.sh` checks whether Docker can use an NVIDIA GPU (Docker Desktop with WSL2 and an NVIDIA driver, or Linux with the NVIDIA Container Toolkit) and then runs Ollama on the GPU; on other machines, including ones with an AMD card, it runs on the CPU, more slowly. Force a choice with `OLLAMA_GPU=1 sh setup.sh` or `OLLAMA_GPU=0 sh setup.sh`. Without the script, add the GPU settings by hand:
 
-```yaml
-services:
-  ollama:
-    deploy: !reset {}
+```bash
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
 ```
-
-Ollama then runs on the CPU, more slowly.
 
 ### Installation
 
