@@ -24,11 +24,11 @@ const AuthPage = () => {
     
     try {
       if (isLogin) {
-        const { user } = await auth.login(formData.email, formData.password);
-        login(user);
+        const { user, token } = await auth.login(formData.email, formData.password);
+        login(user, token);
       } else {
-        const user = await auth.register(formData);
-        login(user);
+        const { user, token } = await auth.register(formData);
+        login(user, token);
       }
       navigate('/profile');
     } catch (error) {

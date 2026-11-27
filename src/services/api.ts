@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { RegisterData, User, AuthResponse, ProfileUpdateData } from '../types/auth';
 import { Course } from '../types/course';
+import { useAuthStore } from '../store/authStore';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -11,6 +12,28 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+// Attach the login token to every request
+api.interceptors.request.use((config) => {
+  const token = useAuthStore.getState().token;
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// Expired or invalid token: log out so the user is sent back to the login page.
+// Login itself also answers 401 (wrong password), that must not log anyone out.
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const isLoginRequest = error.config?.url?.startsWith('/auth/');
+    if (axios.isAxiosError(error) && error.response?.status === 401 && !isLoginRequest) {
+      useAuthStore.getState().logout();
+    }
+    return Promise.reject(error);
+  }
+);
 
 export const auth = {
   async login(email: string, password: string): Promise<AuthResponse> {
@@ -25,9 +48,9 @@ export const auth = {
     }
   },
   
-  async register(userData: RegisterData): Promise<User> {
+  async register(userData: RegisterData): Promise<AuthResponse> {
     try {
-      const response = await api.post<User>('/auth/register', userData);
+      const response = await api.post<AuthResponse>('/auth/register', userData);
       return response.data;
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 400) {

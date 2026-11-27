@@ -1,9 +1,7 @@
 import { create } from 'zustand';
-import axios from 'axios';
+import api from '../../services/api';
 import { AIState, Message } from './types';
 import { CompletedCourse } from '../../hooks/useCompletedCourses';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 export const useAIStore = create<AIState>((set, get) => ({
   messages: [
@@ -31,8 +29,8 @@ export const useAIStore = create<AIState>((set, get) => ({
     }));
 
     try {
-      // The API builds the prompt and forwards it to Ollama
-      const response = await axios.post(`${API_URL}/ai/chat`, {
+      // The API builds the prompt and forwards it to Ollama (token added by the api client)
+      const response = await api.post('/ai/chat', {
         message: content,
         completedCourses: state.completedCourses.map(({ course_name, credits }) => ({
           course_name,
