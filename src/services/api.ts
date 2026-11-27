@@ -56,8 +56,11 @@ export const auth = {
       const response = await api.post<AuthResponse>('/auth/register', userData);
       return response.data;
     } catch (error) {
-      if (axios.isAxiosError(error) && error.response?.status === 400) {
-        throw new Error(error.response.data.detail || 'Registration failed');
+      if (axios.isAxiosError(error) && [400, 409].includes(error.response?.status ?? 0)) {
+        throw new Error(error.response?.data.detail || 'Registration failed');
+      }
+      if (axios.isAxiosError(error) && error.response?.status === 422) {
+        throw new Error('Check the form: the password must be at least 8 characters.');
       }
       if (axios.isAxiosError(error) && error.response?.status === 429) {
         throw new Error('Too many attempts. Please wait a minute and try again.');
@@ -83,6 +86,19 @@ export const auth = {
       }
       throw new Error('Failed to update profile. Please try again.');
     }
+  },
+};
+
+export interface ClassOption {
+  class_id: string;
+  start_date: string;
+}
+
+export const classes = {
+  // Public endpoint: needed on the sign-up form before the user has a token
+  async getAll(): Promise<ClassOption[]> {
+    const response = await api.get<ClassOption[]>('/classes');
+    return response.data;
   },
 };
 

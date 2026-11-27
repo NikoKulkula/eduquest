@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Mail, Lock, User, ArrowLeft, GraduationCap } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
-import { auth } from '../services/api';
+import { auth, classes, ClassOption } from '../services/api';
+
+const PASSWORD_MIN_LENGTH = 8;
 
 const AuthPage = () => {
   const [searchParams] = useSearchParams();
@@ -15,6 +17,16 @@ const AuthPage = () => {
     classId: ''
   });
   const [error, setError] = useState('');
+  const [classOptions, setClassOptions] = useState<ClassOption[]>([]);
+
+  // Load the classes that exist in the database for the sign-up dropdown
+  useEffect(() => {
+    if (isLogin || classOptions.length > 0) return;
+    classes
+      .getAll()
+      .then(setClassOptions)
+      .catch(() => setError('Could not load classes. Is the API running?'));
+  }, [isLogin, classOptions.length]);
   const navigate = useNavigate();
   const login = useAuthStore((state) => state.login);
 
@@ -36,7 +48,7 @@ const AuthPage = () => {
     }
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData({
       ...formData,
       [e.target.name]: e.target.value
@@ -111,16 +123,23 @@ const AuthPage = () => {
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                       <GraduationCap className="h-5 w-5 text-gray-400" />
                     </div>
-                    <input
+                    <select
                       id="classId"
                       name="classId"
-                      type="text"
                       required
                       value={formData.classId}
                       onChange={handleChange}
-                      className="appearance-none relative block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-700 dark:bg-gray-800 placeholder-gray-500 dark:placeholder-gray-400 text-gray-900 dark:text-gray-100 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                      placeholder="Class ID (e.g., TTV22SAI)"
-                    />
+                      className="appearance-none relative block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-700 dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                    >
+                      <option value="" disabled>
+                        {classOptions.length ? 'Select your class' : 'Loading classes...'}
+                      </option>
+                      {classOptions.map((c) => (
+                        <option key={c.class_id} value={c.class_id}>
+                          {c.class_id} ({c.start_date})
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </>
@@ -158,12 +177,13 @@ const AuthPage = () => {
                   id="password"
                   name="password"
                   type="password"
-                  autoComplete="current-password"
+                  autoComplete={isLogin ? 'current-password' : 'new-password'}
+                  minLength={isLogin ? undefined : PASSWORD_MIN_LENGTH}
                   required
                   value={formData.password}
                   onChange={handleChange}
                   className="appearance-none relative block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-gray-700 dark:bg-gray-800 placeholder-gray-500 dark:placeholder-gray-400 text-gray-900 dark:text-gray-100 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                  placeholder="Password"
+                  placeholder={isLogin ? 'Password' : `Password (min. ${PASSWORD_MIN_LENGTH} characters)`}
                 />
               </div>
             </div>
