@@ -30,8 +30,6 @@ A photo of a receipt is turned into an editable draft in about one second on a r
 3. **Categorisation** uses keyword rules first and asks the language model only about products no rule recognises. A JSON schema with one required key per product guarantees one answer per item.
 4. The user reviews the draft next to the photo. A warning appears if the lines don't add up to the printed total.
 
-The first version gave the whole receipt to the language model. On a test receipt it took 60 seconds, dropped the total and flipped the sign of a deposit line. The rule-based parser reads the same receipt correctly in under a second. The rules were tuned on real receipts (a grocery store and a restaurant), which are kept in the test suite as regression cases.
-
 ### Security and privacy
 
 - JWT authentication; users can only read and change their own data (other users' records return 404, so ids are not revealed)
@@ -174,7 +172,7 @@ eduquest/
 ## Data sources
 
 - **Study records** come from the Koski API through a share link the student creates and adds to their profile.
-- **Course plans** were originally scraped from the KAMK study guide. The study guides of KAMK and other universities now block automated access, so the scraper is no longer used by default and the database is seeded from `src/DB/seed_courseplans.json`. Course data is only collected from sources that allow it; importing course lists from a file is planned.
+- **Course plans** are loaded from `src/DB/seed_courseplans.json`. Course data is only collected from sources that allow automated access.
 
 ## Roadmap
 
