@@ -4,6 +4,9 @@ FROM python:3.12-slim
 # Set the working directory in the container
 WORKDIR /app
 
+# Tesseract OCR for reading receipt photos (Finnish + English language data)
+RUN apt-get update     && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fin tesseract-ocr-eng     && rm -rf /var/lib/apt/lists/*
+
 # Copy requirements file and install dependencies
 COPY ../../config/requirements_docker.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt

@@ -42,6 +42,7 @@ class FakeBudgetDB:
     async def create_receipt(self, user_id, receipt):
         self.saved.append(receipt)
         row = {'id': self.next_id, 'user_id': user_id, 'source': 'manual', 'image_path': None, **receipt}
+        row.pop('ocr_text', None)
         self.rows[self.next_id] = row
         self.next_id += 1
         return self._out(row)
@@ -56,9 +57,16 @@ class FakeBudgetDB:
     async def delete_receipt(self, user_id, receipt_id):
         row = self.rows.get(receipt_id)
         if not row or row['user_id'] != user_id:
-            return False
+            return None
         del self.rows[receipt_id]
-        return True
+        return {'image_path': row.get('image_path')}
+
+    async def all_image_ids(self):
+        return {r['image_path'] for r in self.rows.values() if r.get('image_path')}
+
+    async def get_receipt_image_id(self, user_id, receipt_id):
+        row = self.rows.get(receipt_id)
+        return row.get('image_path') if row and row['user_id'] == user_id else None
 
     goals = {}
 
@@ -191,3 +199,79 @@ def test_daily_goal_validation(db, bad):
 def test_daily_goal_requires_login(db):
     assert client.get('/budget/goal').status_code == 401
     assert client.put('/budget/goal', json={'daily_goal': '5'}).status_code == 401
+
+
+# --- Receipt scanning ----------------------------------------------------------
+
+import io  # noqa: E402
+
+from PIL import Image  # noqa: E402
+
+import API.budget as budget_api  # noqa: E402
+
+
+def _photo():
+    buf = io.BytesIO()
+    Image.new('RGB', (60, 100), 'white').save(buf, format='JPEG')
+    return buf.getvalue()
+
+
+@pytest.fixture
+def scanner(monkeypatch, tmp_path):
+    """Fake OCR + model; images go to a temp folder."""
+    monkeypatch.setenv('RECEIPT_IMAGE_DIR', str(tmp_path))
+    budget_api.scan_limiter.reset()
+
+    async def fake_scan(image, categories):
+        draft = {'store_name': 'Lidl', 'purchase_date': '2026-11-27', 'items': [], 'total': '3.50'}
+        return draft, 'LIDL\nYHTEENSA 3,50', None
+
+    monkeypatch.setattr(budget_api.receipt_ocr, 'scan_receipt', fake_scan)
+    return tmp_path
+
+
+def test_scan_returns_draft_and_stores_image(db, scanner):
+    response = client.post('/budget/receipts/scan', files={'file': ('r.jpg', _photo(), 'image/jpeg')}, headers=auth())
+    assert response.status_code == 200
+    body = response.json()
+    assert body['draft']['store_name'] == 'Lidl'
+    assert (scanner / f"{body['image_id']}.jpg").exists()
+    assert db.rows == {}   # a scan alone saves no receipt
+
+
+def test_saving_scanned_receipt_links_image(db, scanner):
+    scan = client.post('/budget/receipts/scan', files={'file': ('r.jpg', _photo(), 'image/jpeg')}, headers=auth()).json()
+    created = client.post(URL, json={**scan['draft'], 'image_id': scan['image_id'], 'ocr_text': scan['ocr_text']},
+                          headers=auth())
+    assert created.status_code == 201
+    assert created.json()['source'] == 'ocr'
+
+    image = client.get(f"{URL}/{created.json()['id']}/image", headers=auth())
+    assert image.status_code == 200 and image.headers['content-type'] == 'image/jpeg'
+    # Other users can't fetch the photo
+    assert client.get(f"{URL}/{created.json()['id']}/image", headers=auth(user_id=2)).status_code == 404
+
+    # Deleting the receipt deletes the photo
+    client.delete(f"{URL}/{created.json()['id']}", headers=auth())
+    assert not (scanner / f"{scan['image_id']}.jpg").exists()
+
+
+def test_scan_rejects_non_image(db, scanner):
+    response = client.post('/budget/receipts/scan', files={'file': ('x.txt', b'hello', 'text/plain')}, headers=auth())
+    assert response.status_code == 400
+
+
+def test_unknown_image_id_is_rejected(db, scanner):
+    response = client.post(URL, json={**RECEIPT, 'image_id': 'a' * 32}, headers=auth())
+    assert response.status_code == 400
+
+
+def test_scan_requires_login(scanner):
+    assert client.post('/budget/receipts/scan', files={'file': ('r.jpg', _photo(), 'image/jpeg')}).status_code == 401
+
+
+def test_scan_is_rate_limited(db, scanner, monkeypatch):
+    monkeypatch.setattr(budget_api.scan_limiter, 'max_requests', 1)
+    send = lambda: client.post('/budget/receipts/scan', files={'file': ('r.jpg', _photo(), 'image/jpeg')},  # noqa: E731
+                               headers=auth()).status_code
+    assert [send(), send()] == [200, 429]

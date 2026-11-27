@@ -4,17 +4,21 @@ Budget API: the logged-in user's receipts, their line items and spending summari
 Money is Decimal end to end and is serialized as a string ("12.50") so no
 precision is lost on the way to the browser.
 """
+import logging
 from datetime import date, time
 from decimal import Decimal
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, model_validator
 
 from API.auth import get_current_user_id
-from modules import budget_db
+from API.rate_limit import RateLimiter
+from modules import budget_db, receipt_images, receipt_ocr
 
 router = APIRouter(prefix="/budget", tags=["budget"])
+logger = logging.getLogger(__name__)
 
 # Fixed list keeps categories consistent for analytics; OCR/AI must pick one of these
 CATEGORIES = [
@@ -66,6 +70,19 @@ class ReceiptIn(BaseModel):
         return self
 
 
+class ReceiptCreate(ReceiptIn):
+    # Set when the receipt comes from a scan: links the stored photo and the OCR text
+    image_id: Optional[str] = Field(default=None, pattern=r'^[0-9a-f]{32}$')
+    ocr_text: Optional[str] = Field(default=None, max_length=receipt_ocr.MAX_OCR_CHARS)
+
+
+class ScanResult(BaseModel):
+    draft: dict
+    image_id: str
+    ocr_text: str
+    warning: Optional[str] = None
+
+
 class ReceiptOut(ReceiptIn):
     id: int
     source: Literal['manual', 'ocr']
@@ -101,8 +118,47 @@ async def get_receipt(receipt_id: int, user_id: int = Depends(get_current_user_i
 
 
 @router.post("/receipts", response_model=ReceiptOut, status_code=status.HTTP_201_CREATED)
-async def create_receipt(receipt: ReceiptIn, user_id: int = Depends(get_current_user_id)):
-    return await budget_db.create_receipt(user_id, receipt.model_dump())
+async def create_receipt(receipt: ReceiptCreate, user_id: int = Depends(get_current_user_id)):
+    data = receipt.model_dump(exclude={'image_id'})
+    if receipt.image_id:
+        if not receipt_images.image_path(receipt.image_id).exists():
+            raise HTTPException(status_code=400, detail="Scanned image not found, scan the receipt again")
+        data.update(source='ocr', image_path=receipt.image_id)
+    return await budget_db.create_receipt(user_id, data)
+
+
+# OCR + language model is heavy: limit scans per user
+scan_limiter = RateLimiter(max_requests=20, window_seconds=600)
+
+
+@router.post("/receipts/scan", response_model=ScanResult)
+async def scan_receipt(file: UploadFile = File(...), user_id: int = Depends(get_current_user_id)):
+    """Reads a receipt photo and returns a draft for the user to review. Nothing is saved as a receipt yet."""
+    scan_limiter.hit(f'user:{user_id}')
+    data = await file.read(receipt_images.MAX_UPLOAD_BYTES + 1)
+    try:
+        image = receipt_images.load_image(data)
+    except receipt_images.InvalidImageError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    image_id = receipt_images.save_image(image)
+    draft, ocr_text, warning = await receipt_ocr.scan_receipt(image, CATEGORIES)
+
+    # Housekeeping: remove photos of earlier scans that were never saved (older than a day)
+    try:
+        receipt_images.cleanup_unsaved(await budget_db.all_image_ids() | {image_id})
+    except Exception:
+        logger.exception("Cleaning up unsaved receipt photos failed")
+    return {'draft': draft, 'image_id': image_id, 'ocr_text': ocr_text, 'warning': warning}
+
+
+@router.get("/receipts/{receipt_id}/image")
+async def get_receipt_image(receipt_id: int, user_id: int = Depends(get_current_user_id)):
+    image_id = await budget_db.get_receipt_image_id(user_id, receipt_id)
+    if not image_id or not receipt_images.image_path(image_id).exists():
+        raise HTTPException(status_code=404, detail="Image not found")
+    return FileResponse(receipt_images.image_path(image_id), media_type='image/jpeg',
+                        headers={'Cache-Control': 'private, max-age=3600'})
 
 
 @router.put("/receipts/{receipt_id}", response_model=ReceiptOut)
@@ -115,8 +171,10 @@ async def update_receipt(receipt_id: int, receipt: ReceiptIn, user_id: int = Dep
 
 @router.delete("/receipts/{receipt_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_receipt(receipt_id: int, user_id: int = Depends(get_current_user_id)):
-    if not await budget_db.delete_receipt(user_id, receipt_id):
+    deleted = await budget_db.delete_receipt(user_id, receipt_id)
+    if deleted is None:
         raise HTTPException(status_code=404, detail="Receipt not found")
+    receipt_images.delete_image(deleted.get('image_path'))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

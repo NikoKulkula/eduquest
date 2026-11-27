@@ -91,13 +91,15 @@ async def create_receipt(user_id: int, receipt: dict) -> dict:
             receipt_id = await conn.fetchval(
                 """
                 INSERT INTO receipts (user_id, store_name, store_chain, location, purchase_date,
-                                      purchase_time, total, payment_method, currency, source)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                                      purchase_time, total, payment_method, currency, source,
+                                      image_path, ocr_text)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
                 RETURNING id
                 """,
                 user_id, receipt['store_name'], receipt.get('store_chain'), receipt.get('location'),
                 receipt['purchase_date'], receipt.get('purchase_time'), receipt.get('total'),
                 receipt.get('payment_method'), receipt.get('currency', 'EUR'), receipt.get('source', 'manual'),
+                receipt.get('image_path'), receipt.get('ocr_text'),
             )
             await _insert_items(conn, receipt_id, receipt.get('items', []))
     finally:
@@ -132,13 +134,25 @@ async def update_receipt(user_id: int, receipt_id: int, receipt: dict) -> Option
     return await get_receipt(user_id, receipt_id)
 
 
-async def delete_receipt(user_id: int, receipt_id: int) -> bool:
+async def delete_receipt(user_id: int, receipt_id: int) -> Optional[dict]:
+    """Returns {'image_path': ...} of the deleted receipt (to remove its photo), None if not found."""
     conn = await get_connect()
     try:
-        result = await conn.execute(
-            "DELETE FROM receipts WHERE id = $1 AND user_id = $2", receipt_id, user_id,
+        row = await conn.fetchrow(
+            "DELETE FROM receipts WHERE id = $1 AND user_id = $2 RETURNING image_path",
+            receipt_id, user_id,
         )
-        return result == 'DELETE 1'
+        return dict(row) if row else None
+    finally:
+        await conn.close()
+
+
+async def get_receipt_image_id(user_id: int, receipt_id: int) -> Optional[str]:
+    conn = await get_connect()
+    try:
+        return await conn.fetchval(
+            "SELECT image_path FROM receipts WHERE id = $1 AND user_id = $2", receipt_id, user_id,
+        )
     finally:
         await conn.close()
 
@@ -184,5 +198,15 @@ async def set_daily_goal(user_id: int, goal):
             "UPDATE users SET daily_budget_goal = $2 WHERE id = $1 RETURNING daily_budget_goal",
             user_id, goal,
         )
+    finally:
+        await conn.close()
+
+
+async def all_image_ids() -> set[str]:
+    """Photo ids linked to any receipt (all users), for cleaning up unsaved scans."""
+    conn = await get_connect()
+    try:
+        rows = await conn.fetch("SELECT image_path FROM receipts WHERE image_path IS NOT NULL")
+        return {r['image_path'] for r in rows}
     finally:
         await conn.close()
