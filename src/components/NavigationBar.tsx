@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Menu, X, MessageSquare, GraduationCap, Brain, Receipt, Sparkles, Calendar, Home, Swords } from 'lucide-react';
+import { Menu, X, MessageSquareQuote, GraduationCap, Brain, Receipt, Sparkles, Calendar, Home, Swords } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import SettingsMenu from './Settings/SettingsMenu';
 
@@ -8,9 +8,9 @@ const navigation = [
   { name: 'Home', href: '/', icon: Home },
   { name: 'Calendar', href: '/calendar', icon: Calendar },
   { name: 'Curriculum', href: '/curriculum', icon: Brain },
+  { name: 'Reviews', href: '/reviews', icon: MessageSquareQuote },
   { name: 'Character', href: '/character', icon: GraduationCap },
   { name: 'Assistant', href: '/ai-assistant', icon: Sparkles },
-  { name: 'Forum', href: '/forum', icon: MessageSquare },
   { name: 'Budget', href: '/budget', icon: Receipt },
 ];
 

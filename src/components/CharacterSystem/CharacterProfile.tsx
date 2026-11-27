@@ -1,11 +1,14 @@
 import { motion } from 'framer-motion';
-import { Shield, Code, Database, Network, Lock, GraduationCap, Calendar, School } from 'lucide-react';
+import { Shield, Code, Database, Network, Lock, GraduationCap, Calendar, School, BookOpen, Star, Award, PenLine } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useCharacterStore } from './characterStore';
 import { useAuthStore } from '../../store/authStore';
 import { useEffect, useState } from 'react';
 import SkillTree from './SkillTree';
 import LevelProgress from './LevelProgress';
 import api from '../../services/api';
+import { useReviews } from '../../hooks/useReviews';
+import { courseKey } from '../../services/reviewsApi';
 
 interface CompletedCourse {
   course_name: string;
@@ -19,17 +22,18 @@ const CharacterProfile = () => {
   const { user } = useAuthStore();
   const [completedCourses, setCompletedCourses] = useState<CompletedCourse[]>([]);
   const [loading, setLoading] = useState(false);
+  const { mine } = useReviews();
 
   useEffect(() => {
     const fetchCompletedCourses = async () => {
       if (!user?.id) return;
-      
+
       try {
         setLoading(true);
         const response = await api.get(`/users/${user.id}/completed-courses`);
         const courses: CompletedCourse[] = response.data;
         setCompletedCourses(courses);
-        
+
         // Calculate total ECTS and update experience
         const totalEcts = courses.reduce((sum: number, course: CompletedCourse) => sum + course.credits, 0);
         gainExperience(totalEcts);
@@ -44,113 +48,142 @@ const CharacterProfile = () => {
   }, [user?.id, gainExperience]);
 
   const totalEcts = completedCourses.reduce((sum: number, course: CompletedCourse) => sum + course.credits, 0);
+  const reviewedCount = completedCourses.filter((c) => mine[courseKey(c.course_name)]).length;
+  const unlockedAchievements = character.achievements.filter((a) => a.completed).length;
+
+  const stats = [
+    { icon: GraduationCap, label: 'Credits', value: `${totalEcts} ECTS` },
+    { icon: BookOpen, label: 'Courses', value: String(completedCourses.length) },
+    { icon: Star, label: 'Level', value: String(character.level) },
+    { icon: Award, label: 'Achievements', value: `${unlockedAchievements} / ${character.achievements.length}` },
+  ];
 
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <div>
-          <div className="flex items-center space-x-4 mb-6">
-            <div className="relative">
-              <div className="w-24 h-24 rounded-full bg-indigo-100 dark:bg-indigo-900 flex items-center justify-center">
-                <Shield className="w-12 h-12 text-indigo-600 dark:text-indigo-400" />
-              </div>
-              <motion.div
-                className="absolute -bottom-1 -right-1 bg-green-500 dark:bg-green-600 rounded-full p-2"
-                whileHover={{ scale: 1.1 }}
-              >
-                <span className="text-white font-bold">{character.level}</span>
-              </motion.div>
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{user?.name || character.name}</h2>
-              <p className="text-gray-500 dark:text-gray-400">Level {character.level} {character.title}</p>
-              <div className="mt-2 flex items-center text-sm text-gray-500 dark:text-gray-400">
-                <GraduationCap className="w-4 h-4 mr-1" />
-                <span>{totalEcts} ECTS Earned</span>
-              </div>
-            </div>
-          </div>
-          
-          <LevelProgress
-            currentXP={character.currentXP}
-            requiredXP={character.requiredXP}
-          />
-
-          <div className="mt-6">
-            <h3 className="text-lg font-semibold mb-4 text-gray-800 dark:text-gray-100">Completed Courses</h3>
-            <div className="space-y-4 max-h-96 overflow-y-auto pr-2">
-              {loading ? (
-                <div className="text-center text-gray-500 dark:text-gray-400">Loading courses...</div>
-              ) : completedCourses.length > 0 ? (
-                completedCourses.map((course, index) => (
-                  <motion.div
-                    key={index}
-                    className="bg-gray-50 dark:bg-gray-700 p-4 rounded-lg"
-                    whileHover={{ scale: 1.02 }}
-                  >
-                    <div className="flex justify-between items-start">
-                      <div className="flex-1">
-                        <h4 className="font-medium text-gray-900 dark:text-gray-100">{course.course_name}</h4>
-                        <div className="mt-1 text-sm text-gray-500 dark:text-gray-400 space-y-1">
-                          <div className="flex items-center">
-                            <School className="w-4 h-4 mr-1" />
-                            <span>{course.institution}</span>
-                          </div>
-                          <div className="flex items-center">
-                            <GraduationCap className="w-4 h-4 mr-1" />
-                            <span>{course.credits} ECTS</span>
-                          </div>
-                          <div className="flex items-center">
-                            <Calendar className="w-4 h-4 mr-1" />
-                            <span>{new Date(course.completion_date).toLocaleDateString()}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                ))
-              ) : (
-                <div className="text-center text-gray-500 dark:text-gray-400">
-                  {user?.courseLink ? 
-                    'No completed courses found.' :
-                    'Add your Opintopolku link in profile settings to see your completed courses.'
-                  }
+    <div className="space-y-6">
+      {/* Character card */}
+      <section className="card relative overflow-hidden">
+        <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-gradient-to-br from-indigo-500/20 to-amber-400/20 blur-3xl" aria-hidden="true" />
+        <div className="relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
+          <div>
+            <div className="flex items-center gap-5">
+              <div className="relative">
+                <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-glow">
+                  <Shield className="h-10 w-10" />
                 </div>
-              )}
+                <motion.span
+                  className="absolute -bottom-2 -right-2 flex h-9 w-9 items-center justify-center rounded-full bg-amber-400 font-display text-sm font-bold text-amber-950 ring-4 ring-white dark:ring-gray-900"
+                  whileHover={{ scale: 1.1 }}
+                  aria-label={`Level ${character.level}`}
+                >
+                  {character.level}
+                </motion.span>
+              </div>
+              <div className="min-w-0">
+                <h2 className="truncate text-2xl font-bold text-gray-900 dark:text-white">{user?.name || character.name}</h2>
+                <p className="mt-0.5 font-medium text-indigo-600 dark:text-indigo-300">{character.title}</p>
+              </div>
+            </div>
+
+            <div className="mt-6 max-w-xl">
+              <LevelProgress currentXP={character.currentXP} requiredXP={character.requiredXP} level={character.level} />
             </div>
           </div>
-        </div>
 
-        <div>
-          <h3 className="text-lg font-semibold mb-4 text-gray-800 dark:text-gray-100">Skill Trees</h3>
-          <div className="space-y-6">
-            <SkillTree
-              skills={skills.programming}
-              icon={<Code className="w-5 h-5" />}
-              title="Programming"
-              totalCredits={totalEcts}
-            />
-            <SkillTree
-              skills={skills.databases}
-              icon={<Database className="w-5 h-5" />}
-              title="Databases"
-              totalCredits={totalEcts}
-            />
-            <SkillTree
-              skills={skills.networking}
-              icon={<Network className="w-5 h-5" />}
-              title="Networking"
-              totalCredits={totalEcts}
-            />
-            <SkillTree
-              skills={skills.security}
-              icon={<Lock className="w-5 h-5" />}
-              title="Security"
-              totalCredits={totalEcts}
-            />
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2">
+            {stats.map(({ icon: Icon, label, value }) => (
+              <div key={label} className="card-muted min-w-[8.5rem]">
+                <dt className="stat-label flex items-center gap-1.5"><Icon className="h-3.5 w-3.5" /> {label}</dt>
+                <dd className="mt-1 font-display text-xl font-bold tabular-nums text-gray-900 dark:text-white">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-5">
+        {/* Completed courses */}
+        <section className="card lg:col-span-2 lg:self-start">
+          <div className="mb-4 flex items-baseline justify-between gap-3">
+            <h3 className="card-title">Completed courses</h3>
+            {completedCourses.length > 0 && (
+              <Link to="/reviews" className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+                <PenLine className="h-3 w-3" /> {reviewedCount} / {completedCourses.length} reviewed
+              </Link>
+            )}
           </div>
+          <div className="max-h-[32rem] space-y-2 overflow-y-auto pr-1">
+            {loading ? (
+              <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">Loading courses...</p>
+            ) : completedCourses.length > 0 ? (
+              completedCourses.map((course, index) => (
+                <div key={index} className="card-muted transition-colors hover:border-indigo-200 dark:hover:border-indigo-500/40">
+                  <div className="flex items-start justify-between gap-3">
+                    <h4 className="font-medium text-gray-900 dark:text-gray-100">{course.course_name}</h4>
+                    <span className="chip shrink-0 bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-200">
+                      {course.credits} ECTS
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+                    <span className="flex items-center gap-1"><School className="h-3.5 w-3.5" /> {course.institution}</span>
+                    <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> {new Date(course.completion_date).toLocaleDateString('en-GB')}</span>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="rounded-xl border border-dashed border-gray-300 px-4 py-10 text-center dark:border-gray-700">
+                <BookOpen className="mx-auto h-8 w-8 text-gray-300 dark:text-gray-600" />
+                <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
+                  {user?.courseLink
+                    ? 'No completed courses found.'
+                    : 'Add your Opintopolku link to see your completed courses.'}
+                </p>
+                {!user?.courseLink && (
+                  <Link to="/profile" className="btn btn-soft mt-4">Go to profile</Link>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Skills and achievements */}
+        <div className="space-y-6 lg:col-span-3">
+          <section className="card">
+            <h3 className="card-title mb-4">Skill trees</h3>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SkillTree skills={skills.programming} icon={<Code className="h-5 w-5" />} title="Programming" totalCredits={totalEcts} />
+              <SkillTree skills={skills.databases} icon={<Database className="h-5 w-5" />} title="Databases" totalCredits={totalEcts} />
+              <SkillTree skills={skills.networking} icon={<Network className="h-5 w-5" />} title="Networking" totalCredits={totalEcts} />
+              <SkillTree skills={skills.security} icon={<Lock className="h-5 w-5" />} title="Security" totalCredits={totalEcts} />
+            </div>
+          </section>
+
+          <section className="card">
+            <h3 className="card-title mb-4">Achievements</h3>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {character.achievements.map((a) => (
+                <li
+                  key={a.name}
+                  className={`flex items-center gap-3 rounded-xl border p-3 ${a.completed
+                    ? 'border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10'
+                    : 'border-gray-200 opacity-60 dark:border-gray-800'}`}
+                >
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${a.completed
+                    ? 'bg-amber-400 text-amber-950 [&_svg]:!text-amber-950'
+                    : 'bg-gray-100 text-gray-400 dark:bg-gray-800'}`}>
+                    {a.completed ? a.icon : <Lock className="h-4 w-4" />}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{a.name}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{a.description}</p>
+                  </div>
+                  <span className="sr-only">{a.completed ? 'Unlocked' : 'Locked'}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       </div>
+
     </div>
   );
 };

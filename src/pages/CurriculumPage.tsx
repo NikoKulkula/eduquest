@@ -1,11 +1,15 @@
+import { Brain } from 'lucide-react';
 import CurriculumVisualizer from '../components/CurriculumVisualizer';
+import PageHeader from '../components/PageHeader';
 
 const CurriculumPage = () => {
   return (
-    <div className="container mx-auto px-4 py-12">
-      <h1 className="text-3xl font-bold mb-8 text-gray-800 dark:text-gray-100">
-        Course Prerequisites Visualization
-      </h1>
+    <div className="page">
+      <PageHeader
+        icon={Brain}
+        title="Curriculum map"
+        description="Your studies on one map. Completed courses are green; click a course to see what other students say about it."
+      />
       <CurriculumVisualizer />
     </div>
   );

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Handle, Position } from 'reactflow';
-import { BookOpen, Clock, Trophy, CheckCircle } from 'lucide-react';
+import { BookOpen, Clock, Trophy, CheckCircle, Users } from 'lucide-react';
+import { CourseSummary, ratingTone } from '../../services/reviewsApi';
 
 interface CourseNodeProps {
   data: {
@@ -10,39 +11,33 @@ interface CourseNodeProps {
     difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
     href: string;
     isCompleted?: boolean;
+    standalone?: boolean;
+    /** Average student ratings, when the course has reviews */
+    review?: CourseSummary;
   };
 }
 
 const CourseNode: React.FC<CourseNodeProps> = ({ data }) => {
   const difficultyColor = {
-    Beginner: 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200',
-    Intermediate: 'bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200',
-    Advanced: 'bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200',
+    Beginner: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200',
+    Intermediate: 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200',
+    Advanced: 'bg-rose-100 dark:bg-rose-500/15 text-rose-800 dark:text-rose-200',
   }[data.difficulty];
-
-  const handleClick = () => {
-    if (data.href) {
-      window.open(data.href, '_blank');
-    }
-  };
 
   return (
     <div 
-      className={`bg-white dark:bg-gray-800 rounded-lg shadow-lg p-4 border-2 
-        ${data.isCompleted 
-          ? 'border-green-500 dark:border-green-600' 
-          : 'border-gray-200 dark:border-gray-700'} 
-        min-w-[200px] cursor-pointer hover:shadow-xl transition-shadow duration-200
-        ${data.isCompleted ? 'bg-green-50 dark:bg-green-900/20' : ''}`}
-      onClick={handleClick}
+      className={`w-[220px] cursor-pointer rounded-2xl border p-4 shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lift
+        ${data.isCompleted
+          ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-500/40 dark:bg-emerald-950'
+          : 'border-gray-200 bg-white hover:border-indigo-300 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-indigo-500/50'}`}
     >
-      <Handle type="target" position={Position.Top} className="w-3 h-3 !bg-gray-400 dark:!bg-gray-600" />
+      {!data.standalone && <Handle type="target" position={Position.Top} className="w-3 h-3 !bg-gray-400 dark:!bg-gray-600" />}
       
       <div className="flex flex-col gap-2">
         <div className="flex justify-between items-start">
-          <h3 className="font-semibold text-gray-800 dark:text-gray-100">{data.label}</h3>
+          <h3 className="line-clamp-2 font-semibold leading-snug text-gray-800 dark:text-gray-100" title={data.label}>{data.label}</h3>
           {data.isCompleted && (
-            <CheckCircle className="w-5 h-5 text-green-500 dark:text-green-400 ml-2 flex-shrink-0" />
+            <CheckCircle className="w-5 h-5 text-emerald-500 dark:text-emerald-400 ml-2 flex-shrink-0" aria-label="Completed" />
           )}
         </div>
         
@@ -56,13 +51,22 @@ const CourseNode: React.FC<CourseNodeProps> = ({ data }) => {
           <span>{data.duration}</span>
         </div>
         
-        <span className={`text-xs px-2 py-1 rounded-full ${difficultyColor} inline-flex items-center gap-1`}>
-          <BookOpen className="w-3 h-3" />
-          {data.difficulty}
-        </span>
+        {data.review ? (
+          // Real ratings from students who completed the course
+          <span className={`chip w-fit ${ratingTone(data.review.difficulty)}`} title={`Workload ${data.review.workload}/5`}>
+            <Users className="w-3 h-3" />
+            Difficulty {data.review.difficulty.toFixed(1)}/5 · {data.review.count}
+          </span>
+        ) : (
+          // No reviews yet: a rough guess from the credits, labelled as such
+          <span className={`chip w-fit ${difficultyColor}`} title="Estimated from the credits; no student reviews yet">
+            <BookOpen className="w-3 h-3" />
+            Est. {data.difficulty}
+          </span>
+        )}
       </div>
       
-      <Handle type="source" position={Position.Bottom} className="w-3 h-3 !bg-gray-400 dark:!bg-gray-600" />
+      {!data.standalone && <Handle type="source" position={Position.Bottom} className="w-3 h-3 !bg-gray-400 dark:!bg-gray-600" />}
     </div>
   );
 };
