@@ -160,11 +160,15 @@ const CurriculumVisualizer = () => {
         >
           <Background color={isDarkMode ? '#3b4052' : '#cbcfdb'} gap={20} />
           <Controls className="dark:bg-gray-800 dark:text-gray-100" />
-          <MiniMap
-            nodeColor={n => n.type === 'term' ? '#7c5cfa' : n.data?.isCompleted ? '#10b981' : '#9aa0b4'}
-            maskColor={isDarkMode ? 'rgba(13, 15, 25, 0.7)' : 'rgba(247, 247, 251, 0.7)'}
-            className="dark:bg-gray-800"
-          />
+          {/* Only big maps need an overview; on small ones it would cover course cards */}
+          {nodes.length > 16 && (
+            <MiniMap
+              nodeColor={n => n.type === 'term' ? '#7c5cfa' : n.data?.isCompleted ? '#10b981' : '#9aa0b4'}
+              maskColor={isDarkMode ? 'rgba(13, 15, 25, 0.7)' : 'rgba(247, 247, 251, 0.7)'}
+              className="hidden dark:bg-gray-800 md:block"
+              style={{ width: 160, height: 110 }}
+            />
+          )}
         </ReactFlow>
       </div>
 
