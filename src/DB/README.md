@@ -1,69 +1,141 @@
-# Database (DB) Folder
+# Database
 
-This folder contains all the files and scripts necessary to set up, connect to, and manage the database for the application. Below is a description of the files in this directory and their respective roles.
+PostgreSQL schema, migrations, connection code and seed data.
 
----
+| File | Purpose |
+|---|---|
+| `courseplan_schema.sql` | The full schema. Docker runs it automatically when the database volume is created for the first time |
+| `migrations/` | Changes for databases created with an older schema, numbered in the order they must be run |
+| `connect.py` | Opens a connection with the `POSTGRES_*` settings from `.env` (no password default) |
+| `seed_courseplans.json` | Example course plan data, loaded by `populate.sh` |
 
-## Files and Descriptions
+## Tables
 
-### 1. `courseplan_schema.sql`
-This file defines the schema for the database used in the application. It includes the following tables:
+```mermaid
+erDiagram
+    classes ||--o{ courses : "has"
+    users ||--o{ completed_courses : "imported from Koski"
+    users ||--o{ calendar_events : "owns"
+    users ||--o{ receipts : "owns"
+    receipts ||--|{ receipt_items : "contains"
+    users ||--o{ course_reviews : "writes"
+    course_reviews ||--o{ course_review_reports : "receives"
+    users ||--o{ course_review_reports : "files"
 
-- **`classes`**:
-  - Represents course classes.
-  - Columns:
-    - `class_id`: Unique identifier for the class. *(Primary Key)*
-    - `start_date`: The start date of the class.
-    - `total_ects`: The total ECTS credits offered by the class.
-    - `duration`: The duration of the class in weeks.
+    classes {
+        text class_id PK
+        text start_date
+        int total_ects
+        float duration
+    }
+    courses {
+        text course_id PK
+        text class_id PK, FK
+        text name
+        int_array periods
+        text ects
+        text href
+    }
+    details {
+        text course_id PK
+        text info
+    }
+    users {
+        serial id PK
+        text email UK
+        text password_hash
+        text name
+        text class_id "free text"
+        text course_link "Koski share link"
+        numeric daily_budget_goal
+        timestamptz last_login
+    }
+    completed_courses {
+        serial id PK
+        int user_id FK
+        text course_name
+        text institution
+        float credits
+        text completion_date
+    }
+    calendar_events {
+        serial id PK
+        int user_id FK
+        text title
+        date event_date
+        text event_type
+        bool completed
+    }
+    receipts {
+        serial id PK
+        int user_id FK
+        text store_name
+        date purchase_date
+        numeric total
+        text payment_method
+        text source "manual or ocr"
+        text image_path
+    }
+    receipt_items {
+        serial id PK
+        int receipt_id FK
+        int position
+        text name
+        numeric quantity
+        text unit
+        numeric line_total
+        text category
+    }
+    course_reviews {
+        serial id PK
+        int user_id FK
+        text course_name
+        text course_key "normalised name"
+        smallint difficulty "1-5"
+        smallint workload "1-5"
+        text tip
+    }
+    course_review_reports {
+        int review_id PK, FK
+        int user_id PK, FK
+    }
+```
 
-- **`details`**:
-  - Stores additional information about courses.
-  - Columns:
-    - `course_id`: Unique identifier for the course. *(Primary Key)*
-    - `info`: Textual details about the course.
+| Table | Contents |
+|---|---|
+| `classes`, `courses`, `details` | Course plans per class: courses with their periods and credits, plus extra course information |
+| `users` | Accounts. `class_id` is free text, so a student can sign up before their class's courses are in the database. Email and the Koski share link are checked with a pattern |
+| `completed_courses` | Courses imported from the student's Koski records. Deleted and imported again whenever the student saves their profile |
+| `calendar_events` | Personal deadlines, exams, assignments and notes |
+| `receipts`, `receipt_items` | Budget tracker. Money is `NUMERIC(10,2)`, never a float. Receipt photos are stored outside the database; `image_path` holds only a random file id |
+| `course_reviews` | Ratings of completed courses, one per student and course |
+| `course_review_reports` | One report per student and review. A tip with three reports is hidden from other students |
 
-- **`courses`**:
-  - Represents the relationship between courses and classes.
-  - Columns:
-    - `course_id`: Unique identifier for the course.
-    - `class_id`: References the `classes` table. *(Foreign Key)*
-    - `name`: The name of the course.
-    - `periods`: An array of integers indicating the periods in which the course is offered.
-    - `ects`: ECTS credits for the course.
-    - `href`: A hyperlink to the course page.
-  - **Primary Key**: Composite key of `course_id` and `class_id`.
+Every user-owned table references `users` with `ON DELETE CASCADE`, so deleting an account
+removes all of that user's data.
 
-- **`users`**:
-  - Contains user information.
-  - Columns:
-    - `id`: Unique identifier for each user. *(Primary Key)*
-    - `email`: The user's email address. *(Unique, Not Null)*
-    - `password_hash`: Encrypted password for authentication. *(Not Null)*
-    - `name`: Full name of the user. *(Not Null)*
-    - `class_id`: References the `classes` table. *(Foreign Key)*
-    - `course_link`: Optional link to a related course.
-    - `created_at`: Timestamp indicating when the user was created. *(Default: Current Timestamp)*
-    - `updated_at`: Timestamp indicating when the user was last updated. *(Auto-updated by a trigger)*
-    - `last_login`: Timestamp of the user's last login.
-  - Constraints:
-    - Validates `email` using a regex pattern.
-    - Validates `course_link` if provided.
+`course_reviews` points to a course by `course_key` (the name in lower case with single
+spaces), not by a foreign key: `completed_courses` rows are re-created on every Koski import,
+and the same course can appear in several class plans.
 
-- **`completed_courses`**:
-  - Tracks courses completed by users.
-  - Columns:
-    - `id`: Unique identifier for each record. *(Primary Key)*
-    - `user_id`: References the `users` table. *(Foreign Key)*
-    - `course_name`: The name of the completed course. *(Not Null)*
-    - `institution`: The institution where the course was completed.
-    - `credits`: The number of credits earned.
-    - `completion_date`: The date of course completion.
-    - `created_at`: Timestamp indicating when the record was created. *(Default: Current Timestamp)*
+## Migrations
 
-#### Additional Features:
-- **Triggers and Functions**:
-  - A PostgreSQL function (`update_updated_at_column`) and trigger (`update_users_updated_at`) are defined to automatically update the `updated_at` field in the `users` table whenever a row is modified.
+New databases get the current schema from `courseplan_schema.sql`. A database created with an
+older version is upgraded by running the missing files from `migrations/` in order:
 
+| File | Change |
+|---|---|
+| `001_users_class_id_free_text.sql` | `users.class_id` no longer has to exist in `classes` |
+| `002_calendar_events.sql` | Calendar |
+| `003_budget_receipts.sql` | Receipts and their items |
+| `004_daily_budget_goal.sql` | Daily spending goal on `users` |
+| `005_course_link_category.sql` | Koski share links with a category part |
+| `006_course_reviews.sql` | Course reviews and reports |
 
-![DBSchema](./DB_diagram.png)
+```bash
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < src/DB/migrations/006_course_reviews.sql
+```
+
+Every migration can be run more than once without harm. When you change the schema, update
+both `courseplan_schema.sql` and add a new numbered migration, so new and existing databases
+end up the same.

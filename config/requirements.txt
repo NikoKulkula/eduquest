@@ -1,12 +1,5 @@
-# Local development: API runtime + docs + optional scrapers
+# Local development: API runtime + optional scrapers
 -r requirements_docker.txt
-
-# Documentation
-mkdocs
-mkdocs-material
-mkdocs-material-extensions
-mkdocs-awesome-pages-plugin
-mkdocstrings[python]
 
 # Optional KAMK scrapers (kamk_playwrightuusi.py, kamk_seleniumuusi.py)
 playwright

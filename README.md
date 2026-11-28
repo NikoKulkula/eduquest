@@ -177,13 +177,7 @@ python evals/assistant_eval.py             # pass/fail per case and a summary
 python evals/assistant_eval.py --verbose   # also print every answer
 ```
 
-The MkDocs documentation runs on its own port so it doesn't clash with the API:
-
-```bash
-pip install -r config/requirements.txt
-cd docs
-mkdocs serve -a 127.0.0.1:8001
-```
+See [evals/README.md](evals/README.md) for how the cases work and how to add one.
 
 ## Project structure
 
@@ -192,16 +186,17 @@ eduquest/
 ├── src/
 │   ├── API/              FastAPI app, auth, rate limiting, calendar, budget and review routes
 │   ├── modules/          Database access, Koski import, reviews, receipt OCR and image storage
-│   ├── DB/               Schema, migrations, connection and seed data
-│   ├── webscrapers/      Course plan scraper (see Data sources)
+│   ├── DB/               Schema, migrations, connection and seed data (see its README)
+│   ├── webscrapers/      Course data scripts (see its README)
 │   ├── components/       React components by feature
 │   ├── pages/            Page-level React components
 │   ├── services/         API clients
 │   └── store/            Zustand stores
 ├── tests/                pytest suites for the API and modules
+├── evals/                AI assistant evaluation (see its README)
 ├── ollama/               Ollama image with the model pulled at build time
 ├── config/               Python requirements
-├── docs/                 MkDocs documentation
+├── docs/screenshots/     Screenshots used in this README
 ├── docker-compose.yml
 └── setup.sh
 ```

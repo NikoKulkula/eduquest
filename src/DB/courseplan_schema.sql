@@ -7,6 +7,8 @@ DROP TABLE IF EXISTS completed_courses CASCADE;
 DROP TABLE IF EXISTS calendar_events CASCADE;
 DROP TABLE IF EXISTS receipt_items CASCADE;
 DROP TABLE IF EXISTS receipts CASCADE;
+DROP TABLE IF EXISTS course_review_reports CASCADE;
+DROP TABLE IF EXISTS course_reviews CASCADE;
 
 CREATE TABLE classes (
     class_id TEXT PRIMARY KEY,
