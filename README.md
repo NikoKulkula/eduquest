@@ -5,6 +5,27 @@
 
 EduQuest is a study companion that turns a degree into an RPG-style progression. Students connect their official study records, earn experience and levels from completed credits, plan their work in a calendar, track their spending by scanning receipts, and ask a local AI assistant for study advice.
 
+## Screenshots
+
+![EduQuest home page](docs/screenshots/home.png)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/character.png" alt="Character page with level, XP and skill trees"><br><b>Character</b>: credits turn into XP, levels and skills</td>
+    <td width="50%"><img src="docs/screenshots/reviews.png" alt="Course reviews page"><br><b>Course reviews</b>: ratings and tips from students who completed the course</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/curriculum.png" alt="Curriculum map with student ratings"><br><b>Curriculum map</b>: courses by period, completed ones in green</td>
+    <td><img src="docs/screenshots/budget.png" alt="Budget tracker with daily spending chart"><br><b>Budget</b>: receipts and daily spending against a goal</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/calendar.png" alt="Calendar in dark mode"><br><b>Calendar</b> (dark mode): deadlines, exams and notes</td>
+    <td><img src="docs/screenshots/assistant.png" alt="AI assistant chat in dark mode"><br><b>AI assistant</b> (dark mode): study questions answered by a local model</td>
+  </tr>
+</table>
+
+The screenshots use made-up sample data.
+
 ## Features
 
 | Feature | Status | Description |
