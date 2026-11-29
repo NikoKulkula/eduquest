@@ -36,6 +36,7 @@ The screenshots use made-up sample data.
 | Calendar | Done | Personal tasks and notes (deadlines, exams, assignments) stored per user |
 | Budget tracker | Done | Receipts with line items, a daily spending chart, a personal daily goal and receipt scanning from a photo |
 | AI assistant | Done | Study questions answered by a local language model (Ollama, Gemma 3 4B on the GPU) through the API, with a topic check that keeps it on EduQuest |
+| Find electives | Done | Online, distance and self-paced university courses from Opintopolku's open data and mooc.fi, filtered by field of study (remembered per browser), credits and teaching method, with a "quick credits" order and EduQuest students' ratings where they exist |
 | Curriculum map | Partial | Shows a class's courses by period with student ratings on each course; for a class without a course plan it shows the student's own completed courses by semester (see [Data sources](#data-sources)) |
 | Skill tree | Partial | Skills unlock from the total credits only; linking skills to specific courses is planned |
 | Course reviews | Done | Students rate the difficulty and workload of courses they have completed (verified from Koski) and leave anonymous tips. A Reviews page lists every reviewed course with search and sorting, plus the student's own courses waiting for a review; tips can be reported and are hidden after three reports |
@@ -69,7 +70,7 @@ A photo of a receipt is turned into an editable draft in about one second on a r
 
 ### Testing
 
-The backend has 106 test functions (177 test cases) covering the API, authorisation, validation, rate limits, safe error messages, course reviews and their moderation, the AI assistant's topic check, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
+The backend has 139 test functions (221 test cases) covering the API, authorisation, validation, rate limits, safe error messages, course reviews and their moderation, the Opintopolku and mooc.fi course lists, their caching and request limits, the AI assistant's topic check, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
 
 ### AI assistant evaluation
 
@@ -86,6 +87,8 @@ flowchart LR
     API --> Tesseract["Tesseract OCR"]
     API --> Images[("Receipt photos<br/>Docker volume")]
     API -->|share link| Koski["Koski / Opintopolku API"]
+    API -->|"open data, cached"| Konfo["Opintopolku course offering API"]
+    API -->|"daily, cached"| Mooc["mooc.fi course list"]
 ```
 
 Ollama is only reachable inside the Docker network; the browser never talks to it directly.
@@ -204,11 +207,14 @@ eduquest/
 ## Data sources
 
 - **Study records** come from the Koski API through a share link the student creates and adds to their profile.
+- **Electives** come from Opintopolku's open external course offering API, which OPH allows third-party services to use. The server fetches the online, distance and self-paced course lists, tags each course with its field of education, caches the lists for six hours and serves searches from the cache, so students' searches don't each reach Opintopolku.
+- **mooc.fi courses** come from the public GraphQL API behind mooc.fi's own course page (University of Helsinki). It is not documented for other services, so EduQuest asks only for public catalogue fields, once a day, and links every course back to mooc.fi.
+- **Being a good neighbour:** both course lists are saved to a Docker volume, so restarting the API doesn't fetch them again; after a failed fetch nothing is retried for 15 minutes; and requests during a refresh are spaced out. In normal use that is about 40 requests to Opintopolku every six hours and one request to mooc.fi a day, however many students search.
 - **Course plans** are loaded from `src/DB/seed_courseplans.json`. Course data is only collected from sources that allow automated access.
 
 ## Roadmap
 
-- AI assistant: answers grounded in the student's records and calendar, course summaries, and elective recommendations based on real courses from the Opintopolku search and on course reviews
+- AI assistant: answers grounded in the student's records and calendar, course summaries, and elective recommendations from the Find electives data and course reviews
 - Achievement for reviewing courses
 - Budget analytics by category and store, and price history per product
 - Skill tree linked to actual courses

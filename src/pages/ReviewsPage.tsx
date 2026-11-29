@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import {
-  ArrowDownUp, CheckCircle2, ChevronRight, MessageSquareQuote, PenLine, Search, Sparkles, Users,
+  ArrowDownUp, CheckCircle2, ChevronRight, Compass, MessageSquareQuote, PenLine, Search, Sparkles, Users,
 } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
 import Modal from '../components/Modal';
 import ReviewForm from '../components/Reviews/ReviewForm';
 import CourseReviews from '../components/Reviews/CourseReviews';
+import ElectivesFinder from '../components/Reviews/ElectivesFinder';
 import { useReviews } from '../hooks/useReviews';
 import { useCompletedCourses } from '../hooks/useCompletedCourses';
 import { useAuthStore } from '../store/authStore';
@@ -40,6 +42,12 @@ const ReviewsPage = () => {
   const { user } = useAuthStore();
   const { mine, summaries, updateMine } = useReviews();
   const { completedCourses, loading: completedLoading } = useCompletedCourses();
+
+  // The tab lives in the URL (?tab=electives), so it survives a reload and can be linked to
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab') === 'electives' ? 'electives' : 'reviews';
+  const setTab = (next: 'reviews' | 'electives') =>
+    setSearchParams(next === 'electives' ? { tab: 'electives' } : {}, { replace: true });
 
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('popular');
@@ -82,9 +90,28 @@ const ReviewsPage = () => {
       <PageHeader
         icon={MessageSquareQuote}
         title="Course reviews"
-        description="How hard is a course really? Ratings and tips from students who completed it. Reviews are anonymous."
+        description={tab === 'electives'
+          ? 'Online and self-paced university courses from Opintopolku and mooc.fi, with ratings from EduQuest students where they exist.'
+          : 'How hard is a course really? Ratings and tips from students who completed it. Reviews are anonymous.'}
       />
 
+      <div className="mb-6 inline-flex rounded-xl border border-gray-200 bg-white p-1 dark:border-gray-800 dark:bg-gray-900" role="tablist" aria-label="Reviews sections">
+        {([['reviews', 'Reviews', MessageSquareQuote], ['electives', 'Find electives', Compass]] as const).map(([key, label, Icon]) => (
+          <button
+            key={key}
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${tab === key
+              ? 'bg-indigo-600 text-white shadow-sm dark:bg-indigo-500'
+              : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}
+          >
+            <Icon className="h-4 w-4" /> {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'electives' ? <ElectivesFinder /> : (
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Side column first in the markup so phones show "waiting for your review" at the top */}
         <aside className="space-y-6 lg:order-2">
@@ -229,6 +256,7 @@ const ReviewsPage = () => {
           )}
         </section>
       </div>
+      )}
 
       <Modal isOpen={reviewing !== null} onClose={() => setReviewing(null)} title={reviewing ? `Review: ${reviewing}` : 'Review'}>
         {reviewing && (
