@@ -1,0 +1,18 @@
+# Uses Ollama installed on the PC (https://ollama.com/download) instead of the Ollama
+# container. Docker Desktop on Windows and Mac can only give containers an NVIDIA GPU,
+# but Ollama on the PC itself also uses AMD, Intel and Apple GPUs.
+# setup.sh adds this file automatically when Ollama answers on localhost:11434 and
+# Docker Desktop is in use, and pulls the model into it.
+# By hand: ollama pull gemma3:4b
+#          docker compose -f docker-compose.yml -f docker-compose.host-ollama.yml up -d
+services:
+  ollama:
+    # Not started: the profile is never enabled
+    profiles: [container-ollama]
+  fastapi:
+    environment:
+      - OLLAMA_URL=http://host.docker.internal:11434
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    depends_on: !override
+      - db

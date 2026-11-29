@@ -1,0 +1,20 @@
+# Runs Ollama on an AMD GPU with ROCm. Linux only: Docker Desktop on Windows and Mac
+# cannot pass AMD GPUs to containers (there setup.sh uses Ollama installed on the PC,
+# see docker-compose.host-ollama.yml). setup.sh adds this file automatically when
+# /dev/kfd exists and Docker can use it.
+# By hand: docker compose -f docker-compose.yml -f docker-compose.amd.yml up -d --build
+#
+# Cards that ROCm does not list (for example RX 6600/6700) need HSA_OVERRIDE_GFX_VERSION
+# in .env: 10.3.0 for RX 6000 cards, 11.0.0 for RX 7000 cards.
+services:
+  ollama:
+    image: eduquest-ollama-rocm
+    build:
+      args:
+        OLLAMA_TAG: 0.40.15-rocm
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    environment:
+      # No value: passed on only when set in .env or the shell
+      - HSA_OVERRIDE_GFX_VERSION

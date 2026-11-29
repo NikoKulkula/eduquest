@@ -91,7 +91,7 @@ flowchart LR
     API -->|"daily, cached"| Mooc["mooc.fi course list"]
 ```
 
-Ollama is only reachable inside the Docker network; the browser never talks to it directly.
+The Ollama container is only reachable inside the Docker network, and the browser never talks to Ollama directly. In `host` mode, the API uses the Ollama installed on the PC instead, which by default listens on that PC only.
 
 ### Tech stack
 
@@ -111,7 +111,16 @@ Ollama is only reachable inside the Docker network; the browser never talks to i
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose)
 - Git, and a Bash shell for the setup script (Git Bash on Windows)
 
-The first build downloads the Gemma 3 4B model, about 3.4 GB. `setup.sh` checks whether Docker can use an NVIDIA GPU (Docker Desktop with WSL2 and an NVIDIA driver, or Linux with the NVIDIA Container Toolkit) and then runs Ollama on the GPU; on other machines, including ones with an AMD card, it runs on the CPU, more slowly. Force a choice with `OLLAMA_GPU=1 sh setup.sh` or `OLLAMA_GPU=0 sh setup.sh`. Without the script, add the GPU settings by hand:
+The first setup downloads the Gemma 3 4B model, about 3.4 GB. `setup.sh` picks where Ollama runs, in this order:
+
+| Mode | When | Compose file |
+|---|---|---|
+| `host` | [Ollama](https://ollama.com/download) is installed and running on the PC, with Docker Desktop (Windows or Mac). Ollama then uses any GPU it supports, including **AMD**, Intel and Apple, which Docker Desktop cannot pass to containers. The script downloads the model into it. | `docker-compose.host-ollama.yml` |
+| `nvidia` | Docker can use an NVIDIA GPU (Docker Desktop with WSL2 and an NVIDIA driver, or Linux with the NVIDIA Container Toolkit) | `docker-compose.gpu.yml` |
+| `amd` | Linux with an AMD GPU and ROCm (`/dev/kfd`). RX 6000/7000 cards that ROCm doesn't list need `HSA_OVERRIDE_GFX_VERSION` in `.env` (`10.3.0` or `11.0.0`). | `docker-compose.amd.yml` |
+| `cpu` | Anything else. It works, but answers are slower. | none |
+
+**AMD GPU on Windows:** install Ollama for Windows, start it, and run `sh setup.sh` again. Force a mode with, for example, `OLLAMA_GPU=cpu sh setup.sh`. In `host` mode, Ollama on the PC has to be running whenever you use the assistant; by default it starts when you log in. Without the script, add the files by hand:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
@@ -200,7 +209,7 @@ eduquest/
 ├── ollama/               Ollama image with the model pulled at build time
 ├── config/               Python requirements
 ├── docs/screenshots/     Screenshots used in this README
-├── docker-compose.yml
+├── docker-compose.yml    Services; *.gpu.yml, *.amd.yml and *.host-ollama.yml pick where Ollama runs
 └── setup.sh
 ```
 
