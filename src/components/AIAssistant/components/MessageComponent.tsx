@@ -4,9 +4,11 @@ import { Bot } from 'lucide-react';
 import ReactMarkdown, { Components } from 'react-markdown';
 import { Message } from '../types';
 import { CodeBlock } from '../CodeBlock';
+import { ProposalActions } from './ProposalActions';
 
 interface MessageComponentProps {
   message: Message;
+  index: number;
 }
 
 interface CodeProps {
@@ -15,7 +17,7 @@ interface CodeProps {
   inline?: boolean;
 }
 
-export const MessageComponent: React.FC<MessageComponentProps> = ({ message }) => {
+export const MessageComponent: React.FC<MessageComponentProps> = ({ message, index }) => {
   const components: Components = {
     code: ({ className, children, inline }: CodeProps) => (
       <CodeBlock className={className} inline={inline}>
@@ -49,6 +51,7 @@ export const MessageComponent: React.FC<MessageComponentProps> = ({ message }) =
         <ReactMarkdown components={components}>
           {message.content}
         </ReactMarkdown>
+        {message.proposal && <ProposalActions index={index} proposal={message.proposal} />}
       </div>
     </motion.div>
   );

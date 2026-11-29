@@ -1,10 +1,21 @@
 import { CompletedCourse } from '../../hooks/useCompletedCourses';
 
+import { EventType } from '../calendar/types';
+
 export interface Message {
   role: 'user' | 'assistant';
   content: string;
   /** Shown in the chat but never sent to the model (greeting, error notices) */
   localOnly?: boolean;
+  /** A calendar entry the assistant suggests; saved only when the student confirms */
+  proposal?: Proposal;
+}
+
+export interface Proposal {
+  title: string;
+  date: string; // 'YYYY-MM-DD'
+  type: EventType;
+  status: 'pending' | 'saving' | 'saved' | 'cancelled' | 'failed';
 }
 
 export interface AIState {
@@ -15,4 +26,6 @@ export interface AIState {
   completedCourses: CompletedCourse[];
   setCompletedCourses: (courses: CompletedCourse[]) => void;
   sendMessage: (content: string) => Promise<void>;
+  confirmProposal: (index: number) => Promise<void>;
+  cancelProposal: (index: number) => void;
 }
