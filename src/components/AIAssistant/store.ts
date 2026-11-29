@@ -1,17 +1,24 @@
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { useAuthStore } from '../../store/authStore';
 import { isAxiosError } from 'axios';
 import api from '../../services/api';
 import { AIState, Message } from './types';
 import { CompletedCourse } from '../../hooks/useCompletedCourses';
 
-export const useAIStore = create<AIState>((set, get) => ({
-  messages: [
-    {
-      role: 'assistant',
-      content: 'Hello! I\'m your EduQuest study assistant. I know your completed courses and upcoming calendar tasks, so I can help you plan your studies. What would you like to know?',
-      localOnly: true,
-    },
-  ],
+const GREETING: Message = {
+  role: 'assistant',
+  content: 'Hello! I\'m your EduQuest study assistant. I know your completed courses and upcoming calendar tasks, so I can help you plan your studies. What would you like to know?',
+  localOnly: true,
+};
+
+const currentUserId = () => useAuthStore.getState().user?.id ?? null;
+
+// The conversation is kept in sessionStorage: it survives a page reload and disappears
+// with the tab. ownerId ties it to one user, so nobody else is ever shown it.
+export const useAIStore = create<AIState>()(persist((set, get) => ({
+  ownerId: currentUserId(),
+  messages: [GREETING],
   isLoading: false,
   error: null,
   completedCourses: [],
@@ -72,4 +79,20 @@ export const useAIStore = create<AIState>((set, get) => ({
       }));
     }
   },
+}), {
+  name: 'chat-session',
+  storage: createJSONStorage(() => sessionStorage),
+  partialize: (state) => ({ ownerId: state.ownerId, messages: state.messages }),
+  merge: (stored, current) => {
+    const saved = stored as Pick<AIState, 'ownerId' | 'messages'> | undefined;
+    if (!saved || saved.ownerId !== currentUserId()) return current;
+    return { ...current, messages: saved.messages };
+  },
 }));
+
+// Logging in or out starts a new conversation and overwrites the stored one
+useAuthStore.subscribe((state, previous) => {
+  if (state.user?.id !== previous.user?.id) {
+    useAIStore.setState({ ownerId: state.user?.id ?? null, messages: [GREETING], isLoading: false, error: null });
+  }
+});

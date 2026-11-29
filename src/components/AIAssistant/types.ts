@@ -8,6 +8,7 @@ export interface Message {
 }
 
 export interface AIState {
+  ownerId: number | string | null;
   messages: Message[];
   isLoading: boolean;
   error: string | null;
