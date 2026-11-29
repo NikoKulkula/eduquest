@@ -1,6 +1,6 @@
 import pytest
 
-from API.rate_limit import ai_limiter, auth_limiter, review_limiter
+from API.rate_limit import ai_limiter, auth_limiter, electives_limiter, review_limiter
 
 
 @pytest.fixture(autouse=True)
@@ -9,7 +9,9 @@ def reset_rate_limits():
     auth_limiter.reset()
     ai_limiter.reset()
     review_limiter.reset()
+    electives_limiter.reset()
     yield
     auth_limiter.reset()
     ai_limiter.reset()
     review_limiter.reset()
+    electives_limiter.reset()

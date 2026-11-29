@@ -15,12 +15,14 @@ from modules.db_functions import (
     save_completed_courses, get_connect
 )
 from modules.course_fetcher import CourseFetchError, fetch_completed_courses
+from modules import moocfi, opintopolku
 from API.auth import create_access_token, get_current_user_id, require_same_user
 from API.rate_limit import limit_auth
 from API.calendar import router as calendar_router
 from API.budget import router as budget_router
 from API.assistant import router as assistant_router
 from API.reviews import router as reviews_router
+from API.electives import router as electives_router
 # INFO by default; DEBUG only when explicitly asked for (LOG_LEVEL=DEBUG in .env)
 logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO').upper())
 # urllib3 logs full request URLs at DEBUG, which would include Koski share links
@@ -35,6 +37,11 @@ from API.assistant import warm_up_model
 async def lifespan(app: FastAPI):
     # Load the language model in the background so the API is ready at once
     task = asyncio.create_task(warm_up_model())
+    # Load the elective course lists in the background too. A list saved on disk is reused,
+    # so restarting the API doesn't fetch anything from Opintopolku or mooc.fi while it is fresh.
+    if os.getenv('ELECTIVES_WARMUP', '1') == '1':
+        opintopolku.catalogue.refresh_in_background()
+        moocfi.catalogue.refresh_in_background()
     yield
     task.cancel()
 
@@ -54,6 +61,7 @@ app.include_router(calendar_router)
 app.include_router(budget_router)
 app.include_router(assistant_router)
 app.include_router(reviews_router)
+app.include_router(electives_router)
 
 class LoginData(BaseModel):
     email: str
