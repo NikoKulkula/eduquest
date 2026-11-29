@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MessageCircle, X } from 'lucide-react';
 import AIChat from './AIChat';
-import { rememberDismissed, shouldAutoOpen, wasDismissed } from './widgetPrefs';
+import { rememberSeen, shouldAutoOpen, wasSeen } from './widgetPrefs';
 
 const AUTO_OPEN_DELAY_MS = 3000;
 const OPEN_KEY = 'chat-widget-open'; // sessionStorage: stays open over a page reload
@@ -21,13 +21,13 @@ const ChatWidget = () => {
   const onAssistantPage = pathname === '/ai-assistant';
 
   useEffect(() => {
-    if (onAssistantPage || !shouldAutoOpen(wasDismissed(), window.innerWidth)) return;
+    if (!shouldAutoOpen(pathname, wasSeen(), window.innerWidth)) return;
     const timer = window.setTimeout(
       () => setState((current) => (current === 'closed' ? 'opened-automatically' : current)),
       AUTO_OPEN_DELAY_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [onAssistantPage]);
+  }, [pathname]);
 
   useEffect(() => {
     if (state === 'closed' && returnFocus.current) {
@@ -37,12 +37,15 @@ const ChatWidget = () => {
   }, [state]);
 
   useEffect(() => {
-    if (state === 'closed') sessionStorage.removeItem(OPEN_KEY);
-    else sessionStorage.setItem(OPEN_KEY, '1');
+    if (state === 'closed') {
+      sessionStorage.removeItem(OPEN_KEY);
+    } else {
+      sessionStorage.setItem(OPEN_KEY, '1');
+      rememberSeen(); // opened either way: no need to show itself again
+    }
   }, [state]);
 
   const close = () => {
-    rememberDismissed();
     returnFocus.current = true;
     setState('closed');
   };

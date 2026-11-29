@@ -1,25 +1,24 @@
-// When the floating chat opens by itself, and how a dismissal is remembered.
+// The floating chat shows itself once, so that the student learns it exists.
 
-const DISMISSED_KEY = 'chat-widget-dismissed';
+const SEEN_KEY = 'chat-widget-seen';
+const MIN_AUTO_OPEN_WIDTH = 768; // narrower screens: the window would cover the page
 
-export function wasDismissed(): boolean {
+export function wasSeen(): boolean {
   try {
-    return localStorage.getItem(DISMISSED_KEY) === '1';
+    return localStorage.getItem(SEEN_KEY) === '1';
   } catch {
     return false; // storage blocked by the browser
   }
 }
 
-export function rememberDismissed(): void {
+export function rememberSeen(): void {
   try {
-    localStorage.setItem(DISMISSED_KEY, '1');
+    localStorage.setItem(SEEN_KEY, '1');
   } catch {
-    // Without storage the choice lasts only until the next page load
+    // Without storage the chat may show itself again after a reload
   }
 }
 
-export function shouldAutoOpen(dismissed: boolean, viewportWidth: number): boolean {
-  // TODO(human): decide whether the chat may open by itself
-  void [dismissed, viewportWidth]; // remove this line when you write the logic
-  return false;
+export function shouldAutoOpen(pathname: string, seen: boolean, viewportWidth: number): boolean {
+  return pathname === '/' && !seen && viewportWidth >= MIN_AUTO_OPEN_WIDTH;
 }
