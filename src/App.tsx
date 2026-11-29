@@ -26,7 +26,7 @@ function App() {
           <Routes>
             {/* Public Routes */}
             <Route path="/" element={<HomePage />} />
-            <Route path="/auth" element={isAuthenticated ? <Navigate to="/profile" /> : <AuthPage />} />
+            <Route path="/auth" element={<AuthPage />} />
 
             {/* Protected Routes */}
             <Route path="/calendar" element={<PrivateRoute><CalendarPage /></PrivateRoute>} />
