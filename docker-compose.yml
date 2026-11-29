@@ -59,9 +59,12 @@ services:
       # Model for the assistant and receipt categories; override with OLLAMA_MODEL in .env
       - OLLAMA_MODEL=${OLLAMA_MODEL:-gemma3:4b}
       - RECEIPT_IMAGE_DIR=/data/receipts
+      - CATALOGUE_CACHE_DIR=/data/catalogue
     volumes:
       # Receipt photos live outside the database (only the file id is stored)
       - receipt_images:/data/receipts
+      # Saved elective course lists: restarts reuse them instead of fetching Opintopolku/mooc.fi again
+      - catalogue_cache:/data/catalogue
     restart: unless-stopped
     depends_on:
       - db
@@ -73,6 +76,7 @@ volumes:
   db_data:
   ollama_data:
   receipt_images:
+  catalogue_cache:
 
 networks:
   shared_network:
