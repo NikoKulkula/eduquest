@@ -7,6 +7,8 @@ DROP TABLE IF EXISTS completed_courses CASCADE;
 DROP TABLE IF EXISTS calendar_events CASCADE;
 DROP TABLE IF EXISTS receipt_items CASCADE;
 DROP TABLE IF EXISTS receipts CASCADE;
+DROP TABLE IF EXISTS course_review_reports CASCADE;
+DROP TABLE IF EXISTS course_reviews CASCADE;
 
 CREATE TABLE classes (
     class_id TEXT PRIMARY KEY,
@@ -44,7 +46,8 @@ CREATE TABLE users (
     -- Budget: daily spending goal, NULL = not set (see migrations/004)
     daily_budget_goal NUMERIC(10, 2) CHECK (daily_budget_goal IS NULL OR daily_budget_goal >= 0),
     CONSTRAINT valid_email CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'),
-    CONSTRAINT valid_course_link CHECK (course_link IS NULL OR course_link ~ '^https://opintopolku\.fi/koski/opinnot/[a-zA-Z0-9-]+$')
+    -- Share link, optionally with a category part first (see migrations/005)
+    CONSTRAINT valid_course_link CHECK (course_link IS NULL OR course_link ~ '^https://opintopolku\.fi/koski/opinnot/([a-zA-Z0-9_-]+/)?[a-zA-Z0-9_-]+$')
 );
 
 CREATE TABLE completed_courses (
@@ -109,6 +112,30 @@ CREATE TABLE IF NOT EXISTS receipt_items (
 );
 
 CREATE INDEX IF NOT EXISTS receipt_items_receipt_idx ON receipt_items (receipt_id);
+
+-- Course reviews for completed courses (see migrations/006)
+CREATE TABLE IF NOT EXISTS course_reviews (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    course_name TEXT NOT NULL,
+    course_key TEXT NOT NULL,
+    difficulty SMALLINT NOT NULL CHECK (difficulty BETWEEN 1 AND 5),
+    workload SMALLINT NOT NULL CHECK (workload BETWEEN 1 AND 5),
+    tip TEXT CHECK (tip IS NULL OR char_length(tip) <= 500),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, course_key)
+);
+
+CREATE INDEX IF NOT EXISTS course_reviews_course_idx ON course_reviews (course_key);
+
+-- One report per user per review. A tip with enough reports is hidden from others.
+CREATE TABLE IF NOT EXISTS course_review_reports (
+    review_id INTEGER NOT NULL REFERENCES course_reviews(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (review_id, user_id)
+);
 
 -- Function to update the updated_at timestamp
 CREATE OR REPLACE FUNCTION update_updated_at_column()

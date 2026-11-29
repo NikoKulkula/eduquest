@@ -223,3 +223,36 @@ def test_token_from_a_slightly_ahead_clock_is_accepted(monkeypatch):
     response = client.put('/users/1', json={'name': 'X', 'email': 'x@example.com'},
                           headers={'Authorization': f'Bearer {token}'})
     assert response.status_code == 200
+
+
+ROW_TEXT = 'Failing row contains (1, x@example.com, $2b$12$secrethash, https://opintopolku.fi/koski/opinnot/secret-code)'
+
+
+@pytest.mark.parametrize('constraint, message', [
+    ('valid_course_link', 'Invalid Opintopolku share link'),
+    ('valid_email', 'Invalid email address'),
+])
+def test_profile_update_check_violation_gives_safe_message(monkeypatch, caplog, constraint, message):
+    async def fake_update(user_id, data):
+        err = asyncpg.CheckViolationError(f'new row for relation "users" violates check constraint "{constraint}" DETAIL: {ROW_TEXT}')
+        err.constraint_name = constraint
+        raise err
+
+    monkeypatch.setattr(api_module, 'update_user_profile', fake_update)
+    response = client.put('/users/1', json={'name': 'X', 'email': 'x@example.com'}, headers=auth_header(user_id=1))
+    assert response.status_code == 400
+    assert response.json()['detail'] == message
+    # Neither the password hash nor the share link may reach the client or the logs
+    for secret in ('secrethash', 'secret-code'):
+        assert secret not in response.text
+        assert secret not in caplog.text
+
+
+def test_profile_update_duplicate_email(monkeypatch):
+    async def fake_update(user_id, data):
+        raise asyncpg.UniqueViolationError(ROW_TEXT)
+
+    monkeypatch.setattr(api_module, 'update_user_profile', fake_update)
+    response = client.put('/users/1', json={'name': 'X', 'email': 'taken@example.com'}, headers=auth_header(user_id=1))
+    assert response.status_code == 409
+    assert 'secrethash' not in response.text

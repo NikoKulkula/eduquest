@@ -26,15 +26,8 @@ services:
       # One context size for every request: Ollama reloads the model (10-20 s) when it changes
       - OLLAMA_CONTEXT_LENGTH=8192
       - OLLAMA_KEEP_ALIVE=30m
-    # Run the model on the NVIDIA GPU (Docker Desktop + WSL2 or the NVIDIA Container Toolkit).
-    # Without a GPU, remove this block and Ollama falls back to the CPU.
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
+    # Runs on the CPU by default. setup.sh adds docker-compose.gpu.yml when an NVIDIA GPU
+    # is usable from Docker, so the same setup works on every machine.
     restart: unless-stopped
     networks:
       - shared_network
@@ -66,9 +59,12 @@ services:
       # Model for the assistant and receipt categories; override with OLLAMA_MODEL in .env
       - OLLAMA_MODEL=${OLLAMA_MODEL:-gemma3:4b}
       - RECEIPT_IMAGE_DIR=/data/receipts
+      - CATALOGUE_CACHE_DIR=/data/catalogue
     volumes:
       # Receipt photos live outside the database (only the file id is stored)
       - receipt_images:/data/receipts
+      # Saved elective course lists: restarts reuse them instead of fetching Opintopolku/mooc.fi again
+      - catalogue_cache:/data/catalogue
     restart: unless-stopped
     depends_on:
       - db
@@ -80,6 +76,7 @@ volumes:
   db_data:
   ollama_data:
   receipt_images:
+  catalogue_cache:
 
 networks:
   shared_network:

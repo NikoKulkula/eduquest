@@ -45,7 +45,7 @@ const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate }) => {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+        <label className="label">
           Title
         </label>
         <div className="relative">
@@ -53,40 +53,40 @@ const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate }) => {
             type="text"
             value={formData.name || ''}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-            className="w-full px-3 py-2 border rounded-md dark:bg-gray-700 dark:border-gray-600"
+            className="input"
             maxLength={200}
             required
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label className="label">
             Date
           </label>
           <div className="relative">
-            <Calendar className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+            <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <input
               type="date"
               value={formData.date ? toDateKey(formData.date) : ''}
               onChange={(e) => e.target.value && setFormData({ ...formData, date: fromDateKey(e.target.value) })}
-              className="w-full pl-10 pr-3 py-2 border rounded-md dark:bg-gray-700 dark:border-gray-600"
+              className="input pl-10"
               required
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label className="label">
             Type
           </label>
           <div className="relative">
-            <Tag className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+            <Tag className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <select
               value={formData.type}
               onChange={(e) => setFormData({ ...formData, type: e.target.value as EventType })}
-              className="w-full pl-10 pr-3 py-2 border rounded-md dark:bg-gray-700 dark:border-gray-600"
+              className="input pl-10"
             >
               {Object.entries(EVENT_TYPE_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
@@ -97,15 +97,15 @@ const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate }) => {
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+        <label className="label">
           Description
         </label>
         <div className="relative">
-          <FileText className="absolute left-3 top-3 text-gray-400 w-4 h-4" />
+          <FileText className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-gray-400" />
           <textarea
             value={formData.description || ''}
             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-            className="w-full pl-10 pr-3 py-2 border rounded-md dark:bg-gray-700 dark:border-gray-600"
+            className="input pl-10"
             rows={3}
             maxLength={5000}
           />
@@ -113,23 +113,23 @@ const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate }) => {
       </div>
 
       {saveError && (
-        <p className="text-sm text-red-600 dark:text-red-400">{saveError}</p>
+        <p className="alert-error">{saveError}</p>
       )}
 
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-end gap-2 pt-2">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
+          className="btn btn-secondary"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={saving}
-          className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:opacity-50 dark:bg-indigo-500 dark:hover:bg-indigo-600"
+          className="btn btn-primary"
         >
-          {saving ? 'Saving...' : 'Add'}
+          {saving ? 'Saving...' : 'Add event'}
         </button>
       </div>
     </form>

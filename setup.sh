@@ -25,9 +25,37 @@ if [ "${1:-}" = "--reset" ]; then
 else
   docker compose down
 fi
-log "Building and starting Docker containers..."
+log "Building Docker images..."
 docker compose build
-docker compose up -d
+
+# Step 1b: GPU or CPU for Ollama
+# Ask Docker for a GPU with a throwaway container from the image just built. This
+# fails cleanly on machines without a usable NVIDIA GPU (no card, an AMD card, no
+# driver, no container toolkit), which then run the model on the CPU.
+# Force a choice with OLLAMA_GPU=1 or OLLAMA_GPU=0, e.g. OLLAMA_GPU=0 sh setup.sh
+COMPOSE_FILES="-f docker-compose.yml"
+OLLAMA_GPU="${OLLAMA_GPU:-auto}"
+if [ "$OLLAMA_GPU" = "auto" ]; then
+  if docker run --rm --gpus all --entrypoint /bin/true eduquest-ollama > /dev/null 2>&1; then
+    OLLAMA_GPU=1
+  else
+    OLLAMA_GPU=0
+  fi
+fi
+if [ "$OLLAMA_GPU" = "1" ]; then
+  COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.gpu.yml"
+  log "NVIDIA GPU available: Ollama runs on the GPU"
+else
+  log "No usable NVIDIA GPU: Ollama runs on the CPU (answers are slower)"
+fi
+# Explicit -f files turn off Compose's automatic override file, so add it back
+if [ -f docker-compose.override.yml ]; then
+  COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.override.yml"
+fi
+
+log "Starting Docker containers..."
+# shellcheck disable=SC2086  # COMPOSE_FILES is a list of flags
+docker compose $COMPOSE_FILES up -d
 
 # Step 2: Wait for database to be ready
 log "Waiting for database to be ready..."

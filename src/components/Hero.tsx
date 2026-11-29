@@ -1,54 +1,110 @@
-import { useNavigate } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, CalendarClock, Shield, Sparkles, Wallet, GraduationCap, Bot, ScanLine } from 'lucide-react';
 
-const Hero = () => {
-  const navigate = useNavigate();
+/** Illustrative character card: shows what the app does without a stock photo. */
+const PreviewCard = () => (
+  <div className="relative mx-auto w-full max-w-md sm:pb-14" aria-hidden="true">
+    <div className="absolute -inset-6 rounded-[2rem] bg-gradient-to-br from-indigo-500/25 via-violet-500/15 to-amber-400/20 blur-2xl" />
 
-  return (
-    <div className="relative overflow-hidden bg-white dark:bg-gray-900">
-      <div className="max-w-7xl mx-auto">
-        <div className="relative z-10 pb-8 bg-white dark:bg-gray-900 sm:pb-16 md:pb-20 lg:max-w-2xl lg:w-full lg:pb-28 xl:pb-32">
-          <main className="mt-10 mx-auto max-w-7xl px-4 sm:mt-12 sm:px-6 md:mt-16 lg:mt-20 lg:px-8 xl:mt-28">
-            <div className="sm:text-center lg:text-left">
-              <h1 className="text-4xl tracking-tight font-extrabold text-gray-900 dark:text-white sm:text-5xl md:text-6xl">
-                <span className="block xl:inline">Master Your</span>{' '}
-                <span className="block text-indigo-600 dark:text-indigo-400 xl:inline">Educational Path</span>
-              </h1>
-              <p className="mt-3 text-base text-gray-500 dark:text-gray-400 sm:mt-5 sm:text-lg sm:max-w-xl sm:mx-auto md:mt-5 md:text-xl lg:mx-0">
-                Visualize your curriculum, track prerequisites, and level up your skills with our gamified learning experience.
-              </p>
-              <div className="mt-5 sm:mt-8 sm:flex sm:justify-center lg:justify-start">
-                <div className="rounded-md shadow">
-                  <button
-                    onClick={() => navigate('/auth')}
-                    className="w-full flex items-center justify-center px-8 py-3 border border-transparent text-base font-medium rounded-md text-white bg-indigo-600 dark:bg-indigo-500 hover:bg-indigo-700 dark:hover:bg-indigo-600 transition-colors duration-200 md:py-4 md:text-lg md:px-10"
-                  >
-                    <Sparkles className="w-5 h-5 mr-2" />
-                    Start Your Journey
-                  </button>
-                </div>
-                <div className="mt-3 sm:mt-0 sm:ml-3">
-                  <button
-                    onClick={() => navigate('/auth?mode=login')}
-                    className="w-full flex items-center justify-center px-8 py-3 border border-gray-300 dark:border-gray-600 text-base font-medium rounded-md text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200 md:py-4 md:text-lg md:px-10"
-                  >
-                    Sign In
-                  </button>
-                </div>
-              </div>
-            </div>
-          </main>
+    <div className="relative rounded-3xl border border-white/60 bg-white/80 p-6 shadow-lift backdrop-blur-xl dark:border-gray-700/60 dark:bg-gray-900/80">
+      <div className="flex items-center gap-4">
+        <div className="relative">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-glow">
+            <Shield className="h-8 w-8" />
+          </div>
+          <span className="absolute -bottom-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-amber-950 ring-4 ring-white dark:ring-gray-900">
+            5
+          </span>
+        </div>
+        <div>
+          <p className="font-display text-lg font-semibold text-gray-900 dark:text-white">Aino Virtanen</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">Level 5 · Junior Developer</p>
         </div>
       </div>
-      <div className="lg:absolute lg:inset-y-0 lg:right-0 lg:w-1/2">
-        <img
-          className="h-56 w-full object-cover sm:h-72 md:h-96 lg:w-full lg:h-full"
-          src="https://upload.wikimedia.org/wikipedia/fi/e/e3/Kansanel%C3%A4kelaitoksen_logo.svg"
-          alt="Students learning"
-        />
+
+      <div className="mt-5">
+        <div className="mb-1.5 flex justify-between text-xs font-medium text-gray-500 dark:text-gray-400">
+          <span>328 XP</span>
+          <span>506 XP to level 6</span>
+        </div>
+        <div className="h-2.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+          <div className="h-full w-[65%] rounded-full bg-gradient-to-r from-amber-400 to-orange-500" />
+        </div>
+      </div>
+
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <div className="card-muted !p-3">
+          <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+            <GraduationCap className="h-3.5 w-3.5" /> Credits
+          </p>
+          <p className="mt-1 font-display text-xl font-bold text-gray-900 dark:text-white">57 ECTS</p>
+        </div>
+        <div className="card-muted !p-3">
+          <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+            <Wallet className="h-3.5 w-3.5" /> Today
+          </p>
+          <p className="mt-1 font-display text-xl font-bold text-gray-900 dark:text-white">
+            6,40 € <span className="text-sm font-medium text-gray-400">/ 10 €</span>
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-3 flex items-center gap-3 rounded-xl border border-red-200/70 bg-red-50/70 p-3 dark:border-red-500/20 dark:bg-red-500/10">
+        <CalendarClock className="h-5 w-5 shrink-0 text-red-500" />
+        <div className="min-w-0 text-sm">
+          <p className="font-medium text-gray-900 dark:text-gray-100">Databases exam</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">Friday · Deadline</p>
+        </div>
       </div>
     </div>
-  );
-};
+
+    <div className="absolute bottom-0 -left-4 hidden max-w-[15rem] items-start gap-2 rounded-2xl border border-gray-200 bg-white p-3 text-sm shadow-lift dark:border-gray-700 dark:bg-gray-900 sm:flex">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-violet-100 text-violet-600 dark:bg-violet-500/20 dark:text-violet-300">
+        <Bot className="h-4 w-4" />
+      </span>
+      <p className="text-gray-700 dark:text-gray-300">Try the Web Programming course next, it builds on your JavaScript.</p>
+    </div>
+  </div>
+);
+
+const Hero = () => (
+  <section className="relative overflow-hidden">
+    <div className="absolute inset-0 bg-grid [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)]" aria-hidden="true" />
+
+    <div className="relative mx-auto grid max-w-7xl items-center gap-16 px-4 pb-20 pt-16 sm:px-6 sm:pt-20 lg:grid-cols-2 lg:px-8 lg:pb-28 lg:pt-24">
+      <div className="animate-fade-up text-center lg:text-left">
+        <span className="chip border border-indigo-200 bg-indigo-50 px-3 py-1 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
+          <Sparkles className="h-3.5 w-3.5" /> Your degree, played as an RPG
+        </span>
+
+        <h1 className="mt-6 text-4xl font-extrabold leading-[1.05] text-gray-900 dark:text-white sm:text-5xl lg:text-6xl">
+          Level up your <span className="text-gradient">studies</span>
+        </h1>
+
+        <p className="mx-auto mt-6 max-w-xl text-lg text-gray-600 dark:text-gray-400 lg:mx-0">
+          EduQuest turns your credits into experience and levels, keeps your deadlines and spending in check,
+          and answers study questions with a private, local AI assistant.
+        </p>
+
+        <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
+          <Link to="/auth" className="btn btn-primary px-6 py-3 text-base">
+            Start your journey <ArrowRight className="h-5 w-5" />
+          </Link>
+          <Link to="/auth?mode=login" className="btn btn-secondary px-6 py-3 text-base">
+            I have an account
+          </Link>
+        </div>
+
+        <ul className="mt-10 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-gray-500 dark:text-gray-400 lg:justify-start">
+          <li className="flex items-center gap-2"><GraduationCap className="h-4 w-4 text-indigo-500" /> Koski study records</li>
+          <li className="flex items-center gap-2"><ScanLine className="h-4 w-4 text-indigo-500" /> Receipt scanning</li>
+          <li className="flex items-center gap-2"><Bot className="h-4 w-4 text-indigo-500" /> AI that runs locally</li>
+        </ul>
+      </div>
+
+      <PreviewCard />
+    </div>
+  </section>
+);
 
 export default Hero;

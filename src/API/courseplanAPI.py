@@ -14,12 +14,15 @@ from modules.db_functions import (
     get_info, create_user, update_user_profile,
     save_completed_courses, get_connect
 )
-from modules.course_fetcher import fetch_completed_courses
+from modules.course_fetcher import CourseFetchError, fetch_completed_courses
+from modules import moocfi, opintopolku
 from API.auth import create_access_token, get_current_user_id, require_same_user
 from API.rate_limit import limit_auth
 from API.calendar import router as calendar_router
 from API.budget import router as budget_router
 from API.assistant import router as assistant_router
+from API.reviews import router as reviews_router
+from API.electives import router as electives_router
 # INFO by default; DEBUG only when explicitly asked for (LOG_LEVEL=DEBUG in .env)
 logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO').upper())
 # urllib3 logs full request URLs at DEBUG, which would include Koski share links
@@ -34,6 +37,11 @@ from API.assistant import warm_up_model
 async def lifespan(app: FastAPI):
     # Load the language model in the background so the API is ready at once
     task = asyncio.create_task(warm_up_model())
+    # Load the elective course lists in the background too. A list saved on disk is reused,
+    # so restarting the API doesn't fetch anything from Opintopolku or mooc.fi while it is fresh.
+    if os.getenv('ELECTIVES_WARMUP', '1') == '1':
+        opintopolku.catalogue.refresh_in_background()
+        moocfi.catalogue.refresh_in_background()
     yield
     task.cancel()
 
@@ -52,6 +60,8 @@ app.add_middleware(
 app.include_router(calendar_router)
 app.include_router(budget_router)
 app.include_router(assistant_router)
+app.include_router(reviews_router)
+app.include_router(electives_router)
 
 class LoginData(BaseModel):
     email: str
@@ -189,25 +199,39 @@ async def login(data: LoginData):
 @app.put("/users/{user_id}")
 async def update_user(user_id: int, data: dict, current_user_id: int = Depends(get_current_user_id)):
     require_same_user(user_id, current_user_id)
+    # Map database errors to messages that are safe to show to the user.
+    # Their own text includes the whole row (password hash, share link), so it is never logged or returned.
     try:
         updated_user = await update_user_profile(user_id, data)
-        
-        if 'courseLink' in data and data['courseLink']:
-            try:
-                # requests is blocking: run it in a thread so other API calls keep working
-                completed_courses = await asyncio.to_thread(fetch_completed_courses, data['courseLink'])
-                logger.debug(f"Found {len(completed_courses)} completed courses")
-                
-                await save_completed_courses(user_id, completed_courses)
-                logger.debug("Saved completed courses to database")
-            except Exception as e:
-                logger.error(f"Error processing completed courses: {str(e)}")
-                raise HTTPException(status_code=400, detail=str(e))
-        
-        return updated_user
+    except asyncpg.UniqueViolationError:
+        raise HTTPException(status_code=409, detail="An account with this email already exists")
+    except asyncpg.CheckViolationError as e:
+        if getattr(e, 'constraint_name', None) == 'valid_course_link':
+            raise HTTPException(status_code=400, detail="Invalid Opintopolku share link")
+        raise HTTPException(status_code=400, detail="Invalid email address")
+    except LookupError:
+        raise HTTPException(status_code=404, detail="User not found")
     except Exception as e:
-        logger.error(f"Error updating user: {str(e)}")
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.error("Error updating user %s: %s", user_id, type(e).__name__)
+        raise HTTPException(status_code=500, detail="Could not update the profile, please try again")
+
+    if data.get('courseLink'):
+        try:
+            # requests is blocking: run it in a thread so other API calls keep working
+            completed_courses = await asyncio.to_thread(fetch_completed_courses, data['courseLink'])
+        except CourseFetchError as e:
+            # Its messages are written to be shown and never include the link
+            raise HTTPException(status_code=400, detail=str(e))
+        logger.debug(f"Found {len(completed_courses)} completed courses")
+
+        try:
+            await save_completed_courses(user_id, completed_courses)
+        except Exception as e:
+            logger.error("Saving completed courses failed for user %s: %s", user_id, type(e).__name__)
+            raise HTTPException(status_code=500, detail="Could not save your courses, please try again")
+        logger.debug("Saved completed courses to database")
+
+    return updated_user
 
 @app.get("/users/{user_id}/completed-courses", response_model=List[CompletedCourse])
 async def get_user_completed_courses(user_id: int, current_user_id: int = Depends(get_current_user_id)):

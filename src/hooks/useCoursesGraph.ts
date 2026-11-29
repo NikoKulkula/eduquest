@@ -3,10 +3,25 @@ import { Node, Edge } from 'reactflow';
 import { Course } from '../types/course';
 import { CompletedCourse } from './useCompletedCourses';
 
-// Adjusted layout constants for better spacing
-const VERTICAL_SPACING = 200;  // Increased vertical gap between nodes
-const HORIZONTAL_SPACING = 400; // Increased horizontal gap between nodes
-const NODES_PER_ROW = 3; // Reduced nodes per row for better readability
+// Both views: one column per period or semester, a header on top, course cards
+// stacked under it. No lines between courses: there is no prerequisite data to draw.
+const COLUMN_SPACING = 270; // cards are 220px wide
+const ROW_SPACING = 185;
+const HEADER_HEIGHT = 90;   // space under the column header
+
+/** "Period 3", "Periods 14–23" or "Periods 1, 3": consecutive runs become ranges. */
+const formatPeriods = (periods: number[]): string => {
+  if (!periods?.length) return 'No period';
+  const sorted = [...new Set(periods)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++;
+    parts.push(j > i ? `${sorted[i]}–${sorted[j]}` : `${sorted[i]}`);
+    i = j;
+  }
+  return `${sorted.length === 1 ? 'Period' : 'Periods'} ${parts.join(', ')}`;
+};
 
 // Helper functions remain the same
 const getDifficulty = (ects: string): 'Beginner' | 'Intermediate' | 'Advanced' => {
@@ -73,54 +88,98 @@ export const useCoursesGraph = ({
       .map(Number)
       .sort((a, b) => a - b);
 
-    // Create nodes with improved layout
-    sortedPeriods.forEach((period, periodIndex) => {
-      const periodCourses = coursesByPeriod[period];
-      
-      // Sort courses within period by name
-      periodCourses.sort((a, b) => a.name.localeCompare(b.name));
-      
-      periodCourses.forEach((course, courseIndex) => {
-        const rowIndex = Math.floor(courseIndex / NODES_PER_ROW);
-        const colIndex = courseIndex % NODES_PER_ROW;
-        
-        const node: Node = {
+    sortedPeriods.forEach((period, column) => {
+      const periodCourses = [...coursesByPeriod[period]].sort((a, b) => a.name.localeCompare(b.name));
+      const credits = periodCourses.reduce((sum, c) => sum + (parseFloat(c.ects) || 0), 0);
+
+      nodes.push({
+        id: `period-${period}`,
+        type: 'term',
+        position: { x: column * COLUMN_SPACING, y: 0 },
+        data: { label: `Period ${period}`, credits, count: periodCourses.length },
+        draggable: false,
+        selectable: false,
+      });
+
+      periodCourses.forEach((course, row) => {
+        nodes.push({
           id: course.course_id,
           type: 'course',
-          position: {
-            x: (periodIndex * HORIZONTAL_SPACING) + (colIndex * (HORIZONTAL_SPACING / 2)),
-            y: rowIndex * VERTICAL_SPACING
-          },
+          position: { x: column * COLUMN_SPACING, y: HEADER_HEIGHT + row * ROW_SPACING },
           data: {
             label: course.name,
             credits: parseInt(course.ects),
-            duration: `Period ${course.periods?.join(', ') || 'N/A'}`,
+            duration: formatPeriods(course.periods),
             difficulty: getDifficulty(course.ects),
             href: course.href,
-            isCompleted: isCourseCompleted(course, completedCourses)
-          }
-        };
-        nodes.push(node);
-
-        // Create edges to next period's courses
-        if (periodIndex < sortedPeriods.length - 1) {
-          const nextPeriod = sortedPeriods[periodIndex + 1];
-          const nextPeriodCourses = coursesByPeriod[nextPeriod];
-          
-          nextPeriodCourses.forEach(nextCourse => {
-            edges.push({
-              id: `${course.course_id}-${nextCourse.course_id}`,
-              source: course.course_id,
-              target: nextCourse.course_id,
-              type: 'smoothstep',
-              animated: true,
-              style: { stroke: '#94a3b8', strokeWidth: 2 }
-            });
-          });
-        }
+            isCompleted: isCourseCompleted(course, completedCourses),
+            standalone: true, // no lines, so no connection handles
+          },
+        });
       });
     });
 
     return { nodes, edges };
   }, [courses, completedCourses, selectedPeriod, selectedDifficulty]);
+};
+
+// --- Fallback: a class without a course plan --------------------------------
+// Draws the student's own completed courses (from Koski), one column per semester.
+
+
+/** Finnish academic terms: autumn = Aug-Dec, spring = Jan-Jul. Sort key and label. */
+const termOf = (isoDate: string): { key: number; label: string } | null => {
+  const [y, m] = isoDate.split('-').map(Number);
+  if (!y || !m) return null;
+  const autumn = m >= 8;
+  return { key: y * 2 + (autumn ? 1 : 0), label: `${autumn ? 'Autumn' : 'Spring'} ${y}` };
+};
+
+export const useCompletedCoursesGraph = (completedCourses: CompletedCourse[]) => {
+  return useMemo(() => {
+    const nodes: Node[] = [];
+    const terms = new Map<number, { label: string; courses: CompletedCourse[] }>();
+
+    completedCourses.forEach((course) => {
+      const term = termOf(course.completion_date) ?? { key: Number.MAX_SAFE_INTEGER, label: 'No date' };
+      if (!terms.has(term.key)) terms.set(term.key, { label: term.label, courses: [] });
+      terms.get(term.key)!.courses.push(course);
+    });
+
+    [...terms.entries()]
+      .sort(([a], [b]) => a - b)
+      .forEach(([key, term], column) => {
+        const credits = term.courses.reduce((sum, c) => sum + c.credits, 0);
+        nodes.push({
+          id: `term-${key}`,
+          type: 'term',
+          position: { x: column * COLUMN_SPACING, y: 0 },
+          data: { label: term.label, credits, count: term.courses.length },
+          draggable: false,
+          selectable: false,
+        });
+
+        [...term.courses]
+          .sort((a, b) => a.completion_date.localeCompare(b.completion_date) || a.course_name.localeCompare(b.course_name))
+          .forEach((course, row) => {
+            const [y, m, d] = course.completion_date.split('-');
+            nodes.push({
+              id: `done-${key}-${row}`,
+              type: 'course',
+              position: { x: column * COLUMN_SPACING, y: HEADER_HEIGHT + row * ROW_SPACING },
+              data: {
+                label: course.course_name,
+                credits: course.credits,
+                duration: d ? `Completed ${d}/${m}/${y}` : 'Completed',
+                difficulty: getDifficulty(String(course.credits)),
+                href: '',
+                isCompleted: true,
+                standalone: true,
+              },
+            });
+          });
+      });
+
+    return { nodes, edges: [] as Edge[], termCount: terms.size };
+  }, [completedCourses]);
 };

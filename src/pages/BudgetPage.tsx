@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Loader2, Plus, Upload } from 'lucide-react';
+import { Camera, Loader2, Plus, ReceiptText, TrendingUp, Upload, Wallet } from 'lucide-react';
 import axios from 'axios';
 import ReceiptReview from '../components/Budget/ReceiptReview';
 import Modal from '../components/Modal';
+import PageHeader from '../components/PageHeader';
 import DailySpendingChart, { DayPoint } from '../components/Budget/DailySpendingChart';
 import DailyGoalEditor from '../components/Budget/DailyGoalEditor';
 import GoalSummary from '../components/Budget/GoalSummary';
@@ -134,79 +135,80 @@ const BudgetPage = () => {
   const goalNumber = goal === null ? null : Number(goal);
   const daysOnTarget = goalNumber === null ? 0 : series.filter((d) => d.total <= goalNumber).length;
 
+  const stats = [
+    { icon: Wallet, label: 'This month', value: formatMoney(monthTotal) },
+    { icon: TrendingUp, label: `Last ${CHART_DAYS} days`, value: formatMoney(last30Total) },
+    { icon: ReceiptText, label: 'Receipts this month', value: String(thisMonth.length) },
+  ];
+
   return (
-    <div className="container mx-auto px-4 py-12">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Budget Tracker</h1>
-        <div className="flex flex-wrap gap-2">
-          {/* capture="environment" opens the rear camera directly on phones; desktops show a file picker */}
-          <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleScan} />
-          <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleScan} />
-          <button
-            onClick={() => cameraInput.current?.click()}
-            disabled={scanning}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:opacity-50"
-          >
-            {scanning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
-            {scanning ? 'Reading receipt...' : 'Take photo'}
-          </button>
-          <button
-            onClick={() => fileInput.current?.click()}
-            disabled={scanning}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-indigo-700 bg-indigo-50 rounded-md hover:bg-indigo-100 disabled:opacity-50 dark:bg-indigo-900/40 dark:text-indigo-200 dark:hover:bg-indigo-900/60"
-          >
-            <Upload className="w-4 h-4" /> Upload receipt
-          </button>
-          <button
-            onClick={() => setFormState({ mode: 'new' })}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
-          >
-            <Plus className="w-4 h-4" /> Add manually
-          </button>
-        </div>
-      </div>
+    <div className="page">
+      {/* capture="environment" opens the rear camera directly on phones; desktops show a file picker */}
+      <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleScan} />
+      <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleScan} />
 
-      {error && (
-        <div className="mb-6 p-3 rounded-md text-sm bg-red-50 text-red-700 dark:bg-red-900 dark:text-red-200">{error}</div>
-      )}
+      <PageHeader
+        icon={Wallet}
+        title="Budget"
+        description="Scan or add receipts and follow your daily spending against a goal."
+        actions={
+          <>
+            <button onClick={() => cameraInput.current?.click()} disabled={scanning} className="btn btn-primary">
+              {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+              {scanning ? 'Reading receipt...' : 'Take photo'}
+            </button>
+            <button onClick={() => fileInput.current?.click()} disabled={scanning} className="btn btn-soft">
+              <Upload className="h-4 w-4" /> Upload
+            </button>
+            <button onClick={() => setFormState({ mode: 'new' })} className="btn btn-secondary">
+              <Plus className="h-4 w-4" /> Add manually
+            </button>
+          </>
+        }
+      />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        {[
-          { label: 'This month', value: formatMoney(monthTotal) },
-          { label: `Last ${CHART_DAYS} days`, value: formatMoney(last30Total) },
-          { label: 'Receipts this month', value: String(thisMonth.length) },
-        ].map((card) => (
-          <div key={card.label} className="bg-white dark:bg-gray-800 rounded-xl shadow p-4">
-            <p className="text-sm text-gray-500 dark:text-gray-400">{card.label}</p>
-            <p className="text-2xl font-bold tabular-nums text-gray-900 dark:text-gray-100">
-              {loading ? '...' : card.value}
-            </p>
+      {error && <div className="alert-error mb-6">{error}</div>}
+
+      <dl className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {stats.map(({ icon: Icon, label, value }) => (
+          <div key={label} className="card flex items-center gap-4 p-5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+              <Icon className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <dt className="stat-label">{label}</dt>
+              <dd className="mt-0.5 font-display text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
+                {loading ? '...' : value}
+              </dd>
+            </div>
           </div>
         ))}
-      </div>
+      </dl>
 
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 mb-6 text-gray-600 dark:text-gray-300">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Daily spending</h2>
-          <DailyGoalEditor goal={goal} onSave={async (g) => setGoal(await budgetApi.setGoal(g))} />
-        </div>
+      <div className="grid gap-6 xl:grid-cols-5">
+        <section className="card min-w-0 text-gray-600 dark:text-gray-300 xl:col-span-3">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="card-title">Daily spending</h2>
+            <DailyGoalEditor goal={goal} onSave={async (g) => setGoal(await budgetApi.setGoal(g))} />
+          </div>
 
-        {goalNumber !== null && (
-          <GoalSummary goal={goalNumber} days={CHART_DAYS} daysWithinGoal={daysOnTarget}
-            spent={Number(last30Total)}
-            monthSpent={Number(monthTotal)} monthDaysElapsed={new Date().getDate()} />
-        )}
+          {goalNumber !== null && (
+            <GoalSummary goal={goalNumber} days={CHART_DAYS} daysWithinGoal={daysOnTarget}
+              spent={Number(last30Total)}
+              monthSpent={Number(monthTotal)} monthDaysElapsed={new Date().getDate()} />
+          )}
 
-        <DailySpendingChart series={series} goal={goalNumber} />
-      </div>
+          <DailySpendingChart series={series} goal={goalNumber} />
+        </section>
 
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
-        <h2 className="text-lg font-semibold mb-2 text-gray-900 dark:text-gray-100">Receipts</h2>
-        {loading ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400">Loading...</p>
-        ) : (
-          <ReceiptList receipts={receipts} onEdit={openEdit} onDelete={handleDelete} />
-        )}
+        <section className="card min-w-0 xl:col-span-2">
+          <h2 className="card-title mb-2">Receipts</h2>
+          {loading ? (
+            <p className="text-sm text-gray-500 dark:text-gray-400">Loading...</p>
+          ) : (
+            <ReceiptList receipts={receipts} onEdit={openEdit} onDelete={handleDelete} />
+          )}
+        </section>
       </div>
 
       <Modal

@@ -1,9 +1,10 @@
 import React from 'react';
 import {
-  Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, TooltipProps, XAxis, YAxis,
 } from 'recharts';
 import { formatMoney } from '../../services/budgetApi';
 import { fromDateKey } from '../calendar/utils/dateUtils';
+import { useTheme } from '../../hooks/useTheme';
 
 export interface DayPoint {
   key: string; // YYYY-MM-DD
@@ -15,10 +16,31 @@ interface DailySpendingChartProps {
   goal: number | null;
 }
 
-const BAR = '#6366f1';
-const OVER = '#ef4444';
+// Brand bars and "over goal" red, chosen per theme and checked for contrast and colour-blind separation
+const COLORS = {
+  light: { bar: '#6941ef', over: '#dc2626' },
+  dark: { bar: '#9a83ff', over: '#ef4444' },
+};
+
+const SpendTooltip = ({ active, payload, goal }: TooltipProps<number, string> & { goal: number | null }) => {
+  if (!active || !payload?.length) return null;
+  const point = payload[0].payload as DayPoint;
+  const over = goal !== null && point.total > goal;
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm shadow-lift dark:border-gray-700 dark:bg-gray-900">
+      <p className="text-xs text-gray-500 dark:text-gray-400">
+        {fromDateKey(point.key).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+      </p>
+      <p className="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{formatMoney(point.total)}</p>
+      {over && goal !== null && <p className="text-xs font-medium text-red-600 dark:text-red-400">Over goal by {formatMoney(point.total - goal)}</p>}
+    </div>
+  );
+};
 
 const DailySpendingChart: React.FC<DailySpendingChartProps> = ({ series, goal }) => {
+  const { isDarkMode } = useTheme();
+  const colors = isDarkMode ? COLORS.dark : COLORS.light;
+
   const shortDate = (key: string) =>
     fromDateKey(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
@@ -30,26 +52,24 @@ const DailySpendingChart: React.FC<DailySpendingChartProps> = ({ series, goal })
     <div className="h-64" role="img"
       aria-label={`Daily spending, last ${series.length} days${goal !== null ? `, goal ${formatMoney(goal)} per day` : ''}`}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="currentColor" strokeOpacity={0.15} vertical={false} />
+        <BarChart data={series} margin={{ top: 8, right: goal !== null ? 44 : 8, left: 0, bottom: 0 }}>
+          <CartesianGrid stroke="currentColor" strokeOpacity={0.1} vertical={false} />
           <XAxis dataKey="key" tickFormatter={shortDate} tick={{ fill: 'currentColor', fontSize: 12 }}
-            interval="preserveStartEnd" minTickGap={24} />
+            tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} />
           <YAxis domain={[0, yMax]} tickFormatter={(v: number) => `${v} €`}
-            tick={{ fill: 'currentColor', fontSize: 12 }} width={56} />
+            tick={{ fill: 'currentColor', fontSize: 12 }} tickLine={false} axisLine={false} width={52} />
           <Tooltip
-            formatter={(value: number) => [formatMoney(value), 'Spent']}
-            labelFormatter={(key: string) => fromDateKey(key).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
-            contentStyle={{ borderRadius: 8 }}
-            labelStyle={{ color: '#111827' }}
+            content={<SpendTooltip goal={goal} />}
+            cursor={{ fill: 'currentColor', fillOpacity: 0.06 }}
           />
-          <Bar dataKey="total" radius={[4, 4, 0, 0]}>
+          <Bar dataKey="total" radius={[4, 4, 0, 0]} maxBarSize={28}>
             {series.map((d) => (
-              <Cell key={d.key} fill={goal !== null && d.total > goal ? OVER : BAR} />
+              <Cell key={d.key} fill={goal !== null && d.total > goal ? colors.over : colors.bar} />
             ))}
           </Bar>
           {goal !== null && (
-            <ReferenceLine y={goal} stroke={OVER} strokeWidth={2} strokeDasharray="6 4"
-              label={{ value: `Goal ${formatMoney(goal)}`, position: 'insideTopRight', fill: OVER, fontSize: 12 }} />
+            <ReferenceLine y={goal} stroke={colors.over} strokeWidth={2} strokeDasharray="6 4"
+              label={{ value: 'Goal', position: 'right', fill: 'currentColor', fontSize: 12 }} />
           )}
         </BarChart>
       </ResponsiveContainer>

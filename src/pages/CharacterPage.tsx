@@ -1,11 +1,15 @@
+import { GraduationCap } from 'lucide-react';
 import CharacterProfile from '../components/CharacterSystem/CharacterProfile';
+import PageHeader from '../components/PageHeader';
 
 const CharacterPage = () => {
   return (
-    <div className="container mx-auto px-4 py-12">
-      <h1 className="text-3xl font-bold mb-8 text-gray-800 dark:text-gray-100">
-        Your Character Progress
-      </h1>
+    <div className="page">
+      <PageHeader
+        icon={GraduationCap}
+        title="Character"
+        description="Your completed credits as experience, levels and skills."
+      />
       <CharacterProfile />
     </div>
   );

@@ -3,7 +3,7 @@ import logging
 import pytest
 import requests
 
-from modules.course_fetcher import fetch_completed_courses
+from modules.course_fetcher import CourseFetchError, fetch_completed_courses
 
 SHARE_ID = 'secret-share-id-123'
 SHARE_LINK = f'https://opintopolku.fi/koski/opinnot/{SHARE_ID}'
@@ -68,3 +68,24 @@ def test_uses_a_timeout(monkeypatch):
     with pytest.raises(Exception):
         fetch_completed_courses(SHARE_LINK)
     assert seen.get('timeout')
+
+
+def test_new_style_link_with_category_uses_the_last_part(requests_mock):
+    requests_mock.get(API_URL, json=KOSKI_RESPONSE)
+    link = f'https://opintopolku.fi/koski/opinnot/aktiiviset-ja-paattyneet-opinnot/{SHARE_ID}'
+    assert len(fetch_completed_courses(link)) == 1
+
+
+def test_network_error_does_not_reveal_share_link(requests_mock, caplog):
+    # requests puts the full URL, share code included, into its error text
+    requests_mock.get(API_URL, exc=requests.exceptions.ConnectionError(f'Max retries exceeded with url: {API_URL}'))
+    with caplog.at_level(logging.DEBUG), pytest.raises(CourseFetchError) as err:
+        fetch_completed_courses(SHARE_LINK)
+    assert SHARE_ID not in str(err.value)
+    assert SHARE_ID not in ' | '.join(r.getMessage() for r in caplog.records if r.name.startswith('modules'))
+
+
+def test_rejected_link_gives_clear_error(requests_mock):
+    requests_mock.get(API_URL, status_code=404)
+    with pytest.raises(CourseFetchError, match='did not accept the share link'):
+        fetch_completed_courses(SHARE_LINK)

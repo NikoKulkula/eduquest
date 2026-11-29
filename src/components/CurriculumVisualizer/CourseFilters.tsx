@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Filter, Calendar, BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Filter, Calendar, BookOpen, ChevronLeft } from 'lucide-react';
 import { Course } from '../../types/course';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -18,7 +18,8 @@ const CourseFilters: React.FC<CourseFiltersProps> = ({
   onPeriodChange,
   onDifficultyChange,
 }) => {
-  const [isOpen, setIsOpen] = useState(true);
+  // Starts closed so the panel doesn't cover the first courses
+  const [isOpen, setIsOpen] = useState(false);
 
   // Extract unique periods from courses and sort them
   const periods = useMemo(() => {
@@ -39,7 +40,7 @@ const CourseFilters: React.FC<CourseFiltersProps> = ({
           width: isOpen ? 'auto' : '0px',
           opacity: isOpen ? 1 : 0,
         }}
-        className="bg-white dark:bg-gray-800 rounded-l-lg shadow-lg overflow-hidden"
+        className="overflow-hidden rounded-l-2xl border border-r-0 border-gray-200 bg-white/95 shadow-lift backdrop-blur dark:border-gray-700 dark:bg-gray-900/95"
       >
         <AnimatePresence>
           {isOpen && (
@@ -79,8 +80,8 @@ const CourseFilters: React.FC<CourseFiltersProps> = ({
                       onClick={() => onPeriodChange(selectedPeriod === period ? null : period)}
                       className={`px-3 py-1 text-sm rounded-full transition-colors ${
                         selectedPeriod === period
-                          ? 'bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300'
-                          : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                          ? 'bg-indigo-600 text-white dark:bg-indigo-500'
+                          : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
                       }`}
                     >
                       {period}
@@ -101,8 +102,8 @@ const CourseFilters: React.FC<CourseFiltersProps> = ({
                       onClick={() => onDifficultyChange(selectedDifficulty === difficulty ? null : difficulty)}
                       className={`px-3 py-1 text-sm rounded-full transition-colors ${
                         selectedDifficulty === difficulty
-                          ? 'bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300'
-                          : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                          ? 'bg-indigo-600 text-white dark:bg-indigo-500'
+                          : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
                       }`}
                     >
                       {difficulty}
@@ -117,12 +118,13 @@ const CourseFilters: React.FC<CourseFiltersProps> = ({
 
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center justify-center w-8 h-8 bg-white dark:bg-gray-800 shadow-lg rounded-r-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+        className={`flex h-9 w-9 items-center justify-center ${isOpen ? 'rounded-r-xl' : 'rounded-xl'} border border-gray-200 bg-white shadow-lift transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800`}
+        aria-label={isOpen ? 'Hide filters' : 'Show filters'}
       >
         {isOpen ? (
           <ChevronLeft className="w-4 h-4 text-gray-600 dark:text-gray-400" />
         ) : (
-          <ChevronRight className="w-4 h-4 text-gray-600 dark:text-gray-400" />
+          <Filter className="w-4 h-4 text-gray-600 dark:text-gray-400" />
         )}
       </button>
     </div>

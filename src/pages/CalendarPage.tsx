@@ -1,12 +1,16 @@
+import { Calendar as CalendarIcon } from 'lucide-react';
 import Calendar from '../components/calendar';
 import { CalendarProvider } from '../components/calendar/CalendarContext';
+import PageHeader from '../components/PageHeader';
 
 const CalendarPage = () => {
   return (
-    <div className="container mx-auto px-4 py-12">
-      <h1 className="text-3xl font-bold mb-8 text-gray-800 dark:text-gray-100">
-        Course Calendar
-      </h1>
+    <div className="page max-w-5xl">
+      <PageHeader
+        icon={CalendarIcon}
+        title="Calendar"
+        description="Deadlines, exams, assignments and notes. Pick a day to see what's on it."
+      />
       <CalendarProvider>
         <Calendar />
       </CalendarProvider>

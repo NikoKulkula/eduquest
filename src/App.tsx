@@ -3,12 +3,12 @@ import NavigationBar from './components/NavigationBar';
 import HomePage from './pages/HomePage';
 import CurriculumPage from './pages/CurriculumPage';
 import CharacterPage from './pages/CharacterPage';
-import ForumPage from './pages/ForumPage';
 import BudgetPage from './pages/BudgetPage';
 import AuthPage from './pages/AuthPage';
 import ProfilePage from './pages/ProfilePage';
 import AIAssistantPage from './pages/AIAssistantPage';
 import CalendarPage from './pages/CalendarPage';
+import ReviewsPage from './pages/ReviewsPage';
 import ThemeProvider from './components/ThemeProvider';
 import PrivateRoute from './components/PrivateRoute';
 import { useAuthStore } from './store/authStore';
@@ -19,8 +19,9 @@ function App() {
   return (
     <ThemeProvider>
       <Router>
-        <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white dark:from-gray-900 dark:to-gray-800 text-gray-900 dark:text-gray-100">
+        <div className="min-h-screen">
           <NavigationBar />
+          <main>
           <Routes>
             {/* Public Routes */}
             <Route path="/" element={<HomePage />} />
@@ -29,8 +30,8 @@ function App() {
             {/* Protected Routes */}
             <Route path="/calendar" element={<PrivateRoute><CalendarPage /></PrivateRoute>} />
             <Route path="/curriculum" element={<PrivateRoute><CurriculumPage /></PrivateRoute>} />
+            <Route path="/reviews" element={<PrivateRoute><ReviewsPage /></PrivateRoute>} />
             <Route path="/character" element={<PrivateRoute><CharacterPage /></PrivateRoute>} />
-            <Route path="/forum" element={<PrivateRoute><ForumPage /></PrivateRoute>} />
             <Route path="/budget" element={<PrivateRoute><BudgetPage /></PrivateRoute>} />
             <Route path="/profile" element={<PrivateRoute><ProfilePage /></PrivateRoute>} />
             <Route path="/ai-assistant" element={<PrivateRoute><AIAssistantPage /></PrivateRoute>} />
@@ -38,6 +39,7 @@ function App() {
             {/* Catch-all route */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </main>
         </div>
       </Router>
     </ThemeProvider>

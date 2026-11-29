@@ -5,6 +5,27 @@
 
 EduQuest is a study companion that turns a degree into an RPG-style progression. Students connect their official study records, earn experience and levels from completed credits, plan their work in a calendar, track their spending by scanning receipts, and ask a local AI assistant for study advice.
 
+## Screenshots
+
+![EduQuest home page](docs/screenshots/home.png)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/character.png" alt="Character page with level, XP and skill trees"><br><b>Character</b>: credits turn into XP, levels and skills</td>
+    <td width="50%"><img src="docs/screenshots/reviews.png" alt="Course reviews page"><br><b>Course reviews</b>: ratings and tips from students who completed the course</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/curriculum.png" alt="Curriculum map with student ratings"><br><b>Curriculum map</b>: courses by period, completed ones in green</td>
+    <td><img src="docs/screenshots/budget.png" alt="Budget tracker with daily spending chart"><br><b>Budget</b>: receipts and daily spending against a goal</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/calendar.png" alt="Calendar in dark mode"><br><b>Calendar</b> (dark mode): deadlines, exams and notes</td>
+    <td><img src="docs/screenshots/assistant.png" alt="AI assistant chat in dark mode"><br><b>AI assistant</b> (dark mode): study questions answered by a local model</td>
+  </tr>
+</table>
+
+The screenshots use made-up sample data.
+
 ## Features
 
 | Feature | Status | Description |
@@ -15,9 +36,10 @@ EduQuest is a study companion that turns a degree into an RPG-style progression.
 | Calendar | Done | Personal tasks and notes (deadlines, exams, assignments) stored per user |
 | Budget tracker | Done | Receipts with line items, a daily spending chart, a personal daily goal and receipt scanning from a photo |
 | AI assistant | Done | Study questions answered by a local language model (Ollama, Gemma 3 4B on the GPU) through the API, with a topic check that keeps it on EduQuest |
-| Curriculum map | Partial | Visualises a class's courses by period; limited by the course data available (see [Data sources](#data-sources)) |
+| Find electives | Done | Online, distance and self-paced university courses from Opintopolku's open data and mooc.fi, filtered by field of study (remembered per browser), credits and teaching method, with a "quick credits" order and EduQuest students' ratings where they exist |
+| Curriculum map | Partial | Shows a class's courses by period with student ratings on each course; for a class without a course plan it shows the student's own completed courses by semester (see [Data sources](#data-sources)) |
 | Skill tree | Partial | Skills unlock from the total credits only; linking skills to specific courses is planned |
-| Course forum | Prototype | User interface with static example data, no backend yet |
+| Course reviews | Done | Students rate the difficulty and workload of courses they have completed (verified from Koski) and leave anonymous tips. A Reviews page lists every reviewed course with search and sorting, plus the student's own courses waiting for a review; tips can be reported and are hidden after three reports |
 
 ## Technical highlights
 
@@ -36,7 +58,8 @@ A photo of a receipt is turned into an editable draft in about one second on a r
 - Rate limiting for login, registration, the AI assistant and receipt scanning
 - Database errors are mapped to safe messages; internals never reach the client
 - Receipt photos are re-encoded as JPEG, which removes EXIF metadata such as the phone's GPS location
-- Koski share links and course details are kept out of the logs
+- Koski share links and course details are kept out of the logs and out of error messages
+- Course reviews are anonymous: other students never receive a reviewer's name or id, only their own review is flagged as theirs
 - Uploaded images are size-checked, format-checked and protected against decompression bombs; stored files are addressed by random ids only
 
 ### Data handling
@@ -47,7 +70,7 @@ A photo of a receipt is turned into an editable draft in about one second on a r
 
 ### Testing
 
-The backend has 86 test functions (152 test cases) covering the API, authorisation, validation, rate limits, the AI assistant's topic check, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
+The backend has 139 test functions (221 test cases) covering the API, authorisation, validation, rate limits, safe error messages, course reviews and their moderation, the Opintopolku and mooc.fi course lists, their caching and request limits, the AI assistant's topic check, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
 
 ### AI assistant evaluation
 
@@ -64,6 +87,8 @@ flowchart LR
     API --> Tesseract["Tesseract OCR"]
     API --> Images[("Receipt photos<br/>Docker volume")]
     API -->|share link| Koski["Koski / Opintopolku API"]
+    API -->|"open data, cached"| Konfo["Opintopolku course offering API"]
+    API -->|"daily, cached"| Mooc["mooc.fi course list"]
 ```
 
 Ollama is only reachable inside the Docker network; the browser never talks to it directly.
@@ -86,7 +111,11 @@ Ollama is only reachable inside the Docker network; the browser never talks to i
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose)
 - Git, and a Bash shell for the setup script (Git Bash on Windows)
 
-The first build downloads the Gemma 3 4B model, about 3.4 GB. Ollama uses an NVIDIA GPU if one is available (see `docker-compose.yml`); without one, remove the `deploy` block and it runs on the CPU, more slowly.
+The first build downloads the Gemma 3 4B model, about 3.4 GB. `setup.sh` checks whether Docker can use an NVIDIA GPU (Docker Desktop with WSL2 and an NVIDIA driver, or Linux with the NVIDIA Container Toolkit) and then runs Ollama on the GPU; on other machines, including ones with an AMD card, it runs on the CPU, more slowly. Force a choice with `OLLAMA_GPU=1 sh setup.sh` or `OLLAMA_GPU=0 sh setup.sh`. Without the script, add the GPU settings by hand:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+```
 
 ### Installation
 
@@ -122,7 +151,7 @@ The script starts the containers, waits for them to be ready and loads example c
 New databases get the full schema automatically. A database created with an older version is upgraded by running the SQL files in `src/DB/migrations/` in order, for example:
 
 ```bash
-docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < src/DB/migrations/004_daily_budget_goal.sql
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < src/DB/migrations/006_course_reviews.sql
 ```
 
 ## Development
@@ -151,31 +180,26 @@ python evals/assistant_eval.py             # pass/fail per case and a summary
 python evals/assistant_eval.py --verbose   # also print every answer
 ```
 
-The MkDocs documentation runs on its own port so it doesn't clash with the API:
-
-```bash
-pip install -r config/requirements.txt
-cd docs
-mkdocs serve -a 127.0.0.1:8001
-```
+See [evals/README.md](evals/README.md) for how the cases work and how to add one.
 
 ## Project structure
 
 ```
 eduquest/
 ├── src/
-│   ├── API/              FastAPI app, auth, rate limiting, calendar and budget routes
-│   ├── modules/          Database access, Koski import, receipt OCR and image storage
-│   ├── DB/               Schema, migrations, connection and seed data
-│   ├── webscrapers/      Course plan scraper (see Data sources)
+│   ├── API/              FastAPI app, auth, rate limiting, calendar, budget and review routes
+│   ├── modules/          Database access, Koski import, reviews, receipt OCR and image storage
+│   ├── DB/               Schema, migrations, connection and seed data (see its README)
+│   ├── webscrapers/      Course data scripts (see its README)
 │   ├── components/       React components by feature
 │   ├── pages/            Page-level React components
 │   ├── services/         API clients
 │   └── store/            Zustand stores
 ├── tests/                pytest suites for the API and modules
+├── evals/                AI assistant evaluation (see its README)
 ├── ollama/               Ollama image with the model pulled at build time
 ├── config/               Python requirements
-├── docs/                 MkDocs documentation
+├── docs/screenshots/     Screenshots used in this README
 ├── docker-compose.yml
 └── setup.sh
 ```
@@ -183,11 +207,15 @@ eduquest/
 ## Data sources
 
 - **Study records** come from the Koski API through a share link the student creates and adds to their profile.
+- **Electives** come from Opintopolku's open external course offering API, which OPH allows third-party services to use. The server fetches the online, distance and self-paced course lists, tags each course with its field of education, caches the lists for six hours and serves searches from the cache, so students' searches don't each reach Opintopolku.
+- **mooc.fi courses** come from the public GraphQL API behind mooc.fi's own course page (University of Helsinki). It is not documented for other services, so EduQuest asks only for public catalogue fields, once a day, and links every course back to mooc.fi.
+- **Being a good neighbour:** both course lists are saved to a Docker volume, so restarting the API doesn't fetch them again; after a failed fetch nothing is retried for 15 minutes; and requests during a refresh are spaced out. In normal use that is about 40 requests to Opintopolku every six hours and one request to mooc.fi a day, however many students search.
 - **Course plans** are loaded from `src/DB/seed_courseplans.json`. Course data is only collected from sources that allow automated access.
 
 ## Roadmap
 
-- AI assistant: answers grounded in the student's records and calendar, course summaries, and elective recommendations based on real courses from the Opintopolku search
+- AI assistant: answers grounded in the student's records and calendar, course summaries, and elective recommendations from the Find electives data and course reviews
+- Achievement for reviewing courses
 - Budget analytics by category and store, and price history per product
 - Skill tree linked to actual courses
 - Course list import from a file

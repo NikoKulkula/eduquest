@@ -51,6 +51,14 @@ ai_limiter = RateLimiter(
     max_requests=int(os.getenv('AI_RATE_LIMIT', '20')),
     window_seconds=float(os.getenv('AI_RATE_WINDOW_SECONDS', '600')),
 )
+electives_limiter = RateLimiter(
+    max_requests=int(os.getenv('ELECTIVES_RATE_LIMIT', '60')),
+    window_seconds=float(os.getenv('ELECTIVES_RATE_WINDOW_SECONDS', '600')),
+)
+review_limiter = RateLimiter(
+    max_requests=int(os.getenv('REVIEW_RATE_LIMIT', '30')),
+    window_seconds=float(os.getenv('REVIEW_RATE_WINDOW_SECONDS', '600')),
+)
 
 
 def limit_auth(request: Request) -> None:
@@ -62,4 +70,16 @@ def limit_auth(request: Request) -> None:
 def limit_ai(current_user_id: int = Depends(get_current_user_id)) -> int:
     """Per logged-in user: keeps one account from monopolising Ollama."""
     ai_limiter.hit(f'user:{current_user_id}')
+    return current_user_id
+
+
+def limit_reviews(current_user_id: int = Depends(get_current_user_id)) -> int:
+    """Per logged-in user: limits review writes and reports (spam, mass reporting)."""
+    review_limiter.hit(f'user:{current_user_id}')
+    return current_user_id
+
+
+def limit_electives(current_user_id: int = Depends(get_current_user_id)) -> int:
+    """Per logged-in user: course detail lookups go to Opintopolku when not cached."""
+    electives_limiter.hit(f'user:{current_user_id}')
     return current_user_id

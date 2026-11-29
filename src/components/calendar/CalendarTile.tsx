@@ -1,51 +1,53 @@
 import React from 'react';
 import { Event } from './types';
 import { getEventColor } from './utils/eventUtils';
-import { motion } from 'framer-motion';
 
 interface CalendarTileProps {
   date: Date;
   events: Event[];
   isSelected: boolean;
+  isCurrentMonth?: boolean;
   onClick: () => void;
 }
 
-const CalendarTile: React.FC<CalendarTileProps> = ({ date, events, isSelected, onClick }) => {
+const CalendarTile: React.FC<CalendarTileProps> = ({ date, events, isSelected, isCurrentMonth = true, onClick }) => {
   const isToday = new Date().toDateString() === date.toDateString();
   const hasEvents = events.length > 0;
 
+  const tone = isSelected
+    ? 'border-indigo-500 bg-indigo-50 dark:border-indigo-400 dark:bg-indigo-500/15'
+    : 'border-gray-100 hover:border-gray-300 hover:bg-gray-50 dark:border-gray-800 dark:hover:border-gray-700 dark:hover:bg-gray-800/60';
+
   return (
-    <motion.div
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.95 }}
+    <button
+      type="button"
       onClick={onClick}
-      className={`
-        relative p-2 rounded-lg cursor-pointer
-        ${isSelected ? 'bg-indigo-100 dark:bg-indigo-900' : 'hover:bg-gray-100 dark:hover:bg-gray-700'}
-        ${isToday ? 'border-2 border-indigo-500 dark:border-indigo-400' : ''}
-      `}
+      aria-pressed={isSelected}
+      aria-label={`${date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}${hasEvents ? `, ${events.length} ${events.length === 1 ? 'event' : 'events'}` : ''}`}
+      className={`relative flex aspect-square flex-col items-start rounded-xl border p-1.5 text-left transition-colors sm:p-2 ${tone} ${isCurrentMonth ? '' : 'opacity-40'}`}
     >
-      <span className={`
-        text-sm font-medium
-        ${isToday ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-700 dark:text-gray-300'}
-      `}>
+      <span
+        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold sm:h-7 sm:w-7 sm:text-sm ${
+          isToday ? 'bg-indigo-600 text-white dark:bg-indigo-500' : 'text-gray-700 dark:text-gray-300'
+        }`}
+      >
         {date.getDate()}
       </span>
-      
+
       {hasEvents && (
-        <div className="absolute bottom-1 left-1/2 transform -translate-x-1/2 flex gap-1">
+        <div className="mt-auto flex flex-wrap items-center gap-1">
           {events.slice(0, 3).map((event) => (
-            <div
+            <span
               key={event.id}
-              className={`w-1.5 h-1.5 rounded-full ${getEventColor(event.type)}`}
+              className={`h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2 ${getEventColor(event.type)} ${event.completed ? 'opacity-40' : ''}`}
             />
           ))}
           {events.length > 3 && (
-            <span className="text-xs text-gray-500 dark:text-gray-400">+{events.length - 3}</span>
+            <span className="text-[10px] font-medium text-gray-500 dark:text-gray-400">+{events.length - 3}</span>
           )}
         </div>
       )}
-    </motion.div>
+    </button>
   );
 };
 

@@ -30,7 +30,7 @@ const AIChat: React.FC = () => {
   }, [messages, scrollToBottom]);
 
   return (
-    <div className="flex flex-col h-[600px] bg-gray-50 dark:bg-gray-900 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700">
+    <div className="flex h-[min(70vh,44rem)] min-h-[28rem] flex-col overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-soft dark:border-gray-800 dark:bg-gray-900">
       <ChatHeader />
       <MessageList
         messages={messages}

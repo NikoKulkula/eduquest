@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Event } from './types';
-import { X, Calendar, Tag, FileText, CheckCircle, Trash2 } from 'lucide-react';
+import { Calendar, FileText, CheckCircle2, Circle, Trash2 } from 'lucide-react';
 import { useCalendar } from './CalendarContext';
 import { EVENT_TYPE_LABELS, getEventColor } from './utils/eventUtils';
 
@@ -9,6 +9,7 @@ interface EventDetailsProps {
   onClose: () => void;
 }
 
+/** Body of the event modal; the modal itself shows the title and the close button. */
 const EventDetails: React.FC<EventDetailsProps> = ({ event, onClose }) => {
   const { toggleEventCompletion, deleteEvent } = useCalendar();
   const [busy, setBusy] = useState(false);
@@ -36,58 +37,42 @@ const EventDetails: React.FC<EventDetailsProps> = ({ event, onClose }) => {
   };
 
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-4">
-      <div className="flex justify-between items-start mb-4">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{event.name}</h3>
-        <button
-          onClick={onClose}
-          className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-        >
-          <X className="w-5 h-5" />
-        </button>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="chip bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+          <span className={`h-2 w-2 rounded-full ${getEventColor(event.type)}`} />
+          {EVENT_TYPE_LABELS[event.type]}
+        </span>
+        <span className="chip bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+          <Calendar className="h-3.5 w-3.5" />
+          {event.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}
+        </span>
       </div>
 
-      <div className="space-y-3">
-        <div className="flex items-center gap-2 text-gray-600 dark:text-gray-300">
-          <Calendar className="w-4 h-4" />
-          <span>{event.date.toLocaleDateString('en-GB')}</span>
+      {event.description ? (
+        <div className="card-muted flex items-start gap-3 text-sm text-gray-700 dark:text-gray-300">
+          <FileText className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
+          <p className="flex-1 whitespace-pre-wrap">{event.description}</p>
         </div>
+      ) : (
+        <p className="text-sm text-gray-500 dark:text-gray-400">No description.</p>
+      )}
 
-        <div className="flex items-center gap-2 text-gray-600 dark:text-gray-300">
-          <Tag className="w-4 h-4" />
-          <span className={`w-2 h-2 rounded-full ${getEventColor(event.type)}`} />
-          <span>{EVENT_TYPE_LABELS[event.type]}</span>
-        </div>
-
-        {event.description && (
-          <div className="flex items-start gap-2 text-gray-600 dark:text-gray-300">
-            <FileText className="w-4 h-4 mt-1" />
-            <p className="flex-1 whitespace-pre-wrap">{event.description}</p>
-          </div>
-        )}
-
-        <div className="flex justify-between">
-          <button
-            onClick={handleToggle}
-            disabled={busy}
-            className={`flex items-center gap-2 px-3 py-1 rounded-md text-sm disabled:opacity-50 ${
-              event.completed
-                ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
-                : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
-            }`}
-          >
-            <CheckCircle className="w-4 h-4" />
-            {event.completed ? 'Completed' : 'Mark as Complete'}
-          </button>
-          <button
-            onClick={handleDelete}
-            disabled={busy}
-            className="flex items-center gap-2 px-3 py-1 rounded-md text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-900/30"
-          >
-            <Trash2 className="w-4 h-4" />
-            Delete
-          </button>
-        </div>
+      <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+        <button onClick={handleDelete} disabled={busy} className="btn btn-danger">
+          <Trash2 className="h-4 w-4" />
+          Delete
+        </button>
+        <button
+          onClick={handleToggle}
+          disabled={busy}
+          className={event.completed
+            ? 'btn bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25'
+            : 'btn btn-primary'}
+        >
+          {event.completed ? <CheckCircle2 className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
+          {event.completed ? 'Completed' : 'Mark as complete'}
+        </button>
       </div>
     </div>
   );

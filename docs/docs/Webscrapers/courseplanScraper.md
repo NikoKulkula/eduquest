@@ -1,1 +1,0 @@
-::: webscrapers.courseplanScraper

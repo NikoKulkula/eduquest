@@ -1,114 +1,59 @@
 import { Link } from 'react-router-dom';
-import { GraduationCap, BookOpen, Brain, LineChart, Receipt, MessageSquare, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import Hero from '../components/Hero';
-import FeatureCard from '../components/FeatureCard';
+import HomeFeatures from '../components/HomeFeatures';
 import { useAuthStore } from '../store/authStore';
+
+const WelcomeBack = ({ name }: { name?: string }) => (
+  <section className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">
+    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 px-6 py-10 text-white shadow-lift sm:px-10 sm:py-14 animate-fade-up">
+      <div className="absolute inset-0 bg-grid opacity-20 [mask-image:linear-gradient(to_left,black,transparent)]" aria-hidden="true" />
+      <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-amber-300/30 blur-3xl" aria-hidden="true" />
+      <div className="relative max-w-2xl">
+        <p className="text-sm font-medium text-indigo-100">Welcome back</p>
+        <h1 className="mt-2 text-3xl font-extrabold sm:text-5xl">
+          Ready for today's quest{name ? `, ${name.split(' ')[0]}` : ''}?
+        </h1>
+        <p className="mt-4 text-lg text-indigo-100">
+          Check your progress, plan your week or ask the assistant what to study next.
+        </p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link to="/character" className="btn bg-white px-5 py-2.5 text-indigo-700 shadow-sm hover:bg-indigo-50">
+            Check progress <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link to="/calendar" className="btn bg-white/15 px-5 py-2.5 text-white ring-1 ring-inset ring-white/30 hover:bg-white/25">
+            Open calendar
+          </Link>
+        </div>
+      </div>
+    </div>
+  </section>
+);
 
 const HomePage = () => {
   const { user, isAuthenticated } = useAuthStore();
-  
-  const features = [
-    {
-      icon: <GraduationCap className="w-8 h-8 text-indigo-600 dark:text-indigo-400" />,
-      title: "Curriculum Visualizer",
-      description: "Interactive course prerequisite tree visualization",
-      link: "/curriculum"
-    },
-    {
-      icon: <Brain className="w-8 h-8 text-indigo-600 dark:text-indigo-400" />,
-      title: "RPG Character Progress",
-      description: "Track your skills and achievements in a gamified way",
-      link: "/character"
-    },
-    {
-      icon: <BookOpen className="w-8 h-8 text-indigo-600 dark:text-indigo-400" />,
-      title: "AI Course Assistant",
-      description: "Get personalized course recommendations and answers",
-      link: "/ai-assistant"
-    },
-    {
-      icon: <LineChart className="w-8 h-8 text-indigo-600 dark:text-indigo-400" />,
-      title: "Tech Stack Builder",
-      description: "Generate your professional tech portfolio",
-      link: "/character"
-    },
-    {
-      icon: <Receipt className="w-8 h-8 text-indigo-600 dark:text-indigo-400" />,
-      title: "Budget Tracker",
-      description: "Manage educational expenses with smart receipt scanning",
-      link: "/budget"
-    },
-    {
-      icon: <MessageSquare className="w-8 h-8 text-indigo-600 dark:text-indigo-400" />,
-      title: "Course Forums",
-      description: "Anonymous course-specific discussions",
-      link: "/forum"
-    }
-  ];
 
   return (
-    <div className="min-h-screen bg-white dark:bg-gray-900">
-      <div className="relative">
-        {/* Hero Section with Background Image */}
-        <div className="absolute inset-0 z-0">
-          <img
-            className="h-full w-full object-cover"
-            src="https://upload.wikimedia.org/wikipedia/fi/e/e3/Kansanel%C3%A4kelaitoksen_logo.svg"
-            alt="Students learning"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-gray-900/90 to-gray-900/50 dark:from-gray-900/95 dark:to-gray-900/75" />
-        </div>
+    <div>
+      {isAuthenticated ? <WelcomeBack name={user?.name} /> : <Hero />}
 
-        {/* Content */}
-        <div className="relative z-10">
-          {isAuthenticated ? (
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-20">
-              <div className="text-center sm:text-left">
-                <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl md:text-6xl">
-                  Welcome back, <span className="text-indigo-400">{user?.name}</span>!
-                </h1>
-                <p className="mt-6 max-w-lg mx-auto sm:mx-0 text-xl text-gray-300">
-                  Continue your educational journey and level up your skills. What would you like to do today?
-                </p>
-                <div className="mt-8 flex flex-wrap gap-4 justify-center sm:justify-start">
-                  <Link
-                    to="/curriculum"
-                    className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700"
-                  >
-                    View Curriculum
-                    <ArrowRight className="ml-2 h-5 w-5" />
-                  </Link>
-                  <Link
-                    to="/character"
-                    className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-indigo-600 bg-white hover:bg-gray-50"
-                  >
-                    Check Progress
-                    <ArrowRight className="ml-2 h-5 w-5" />
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <Hero />
-          )}
-        </div>
-      </div>
-
-      {/* Features Section */}
-      <main className="relative">
-        <div className="max-w-7xl mx-auto px-4 py-16 sm:px-6 lg:px-8">
-          <h2 className="text-3xl font-bold text-center mb-12 text-gray-800 dark:text-gray-100">
-            {isAuthenticated ? 'Continue Your Journey' : 'Your Educational Journey, Reimagined'}
+      <section className="mx-auto max-w-7xl px-4 pb-24 pt-16 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-2xl text-center">
+          <h2 className="text-3xl font-bold text-gray-900 dark:text-white sm:text-4xl">
+            {isAuthenticated ? 'Continue your journey' : 'Everything for your studies, in one place'}
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {features.map((feature, index) => (
-              <Link key={index} to={feature.link} className="transition-transform hover:scale-105">
-                <FeatureCard {...feature} />
-              </Link>
-            ))}
-          </div>
+          <p className="mt-3 text-gray-600 dark:text-gray-400">
+            Built around your real study records, not a to-do list you have to fill in yourself.
+          </p>
         </div>
-      </main>
+        <div className="mt-12">
+          <HomeFeatures isAuthenticated={isAuthenticated} />
+        </div>
+      </section>
+
+      <footer className="border-t border-gray-200/70 py-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:text-gray-500">
+        EduQuest · a KAMK student project
+      </footer>
     </div>
   );
 };

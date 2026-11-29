@@ -1,0 +1,13 @@
+# Runs Ollama on an NVIDIA GPU. setup.sh adds this file automatically when Docker
+# can give containers a GPU (Docker Desktop + WSL2 with an NVIDIA driver, or Linux with
+# the NVIDIA Container Toolkit); otherwise Ollama runs on the CPU.
+# By hand: docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
