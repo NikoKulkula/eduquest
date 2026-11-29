@@ -216,3 +216,89 @@ def test_classifier_sees_the_conversation_for_short_replies(guarded):
 def test_detect_language(message, history, expected):
     msgs = [assistant.ChatMessage(**m) for m in history]
     assert assistant.detect_language(message, msgs) == expected
+
+
+# --- Calendar proposals ---------------------------------------------------------
+
+class EventOllama(GuardedOllama):
+    """First call = classifier (add_event), second call = the extracted event."""
+    extracted = None
+
+    async def post(self, url, json):
+        GuardedOllama.calls.append(json)
+        if 'format' not in json:   # a normal chat answer
+            content = 'Model answer'
+        elif 'topic' in json['format']['properties']:
+            content = __import__('json').dumps({'topic': 'add_event'})
+        else:
+            content = __import__('json').dumps(EventOllama.extracted)
+        return httpx.Response(200, json={'message': {'role': 'assistant', 'content': content}},
+                              request=httpx.Request('POST', url))
+
+
+@pytest.fixture
+def adding(monkeypatch, guarded):
+    monkeypatch.setattr(assistant.httpx, 'AsyncClient', EventOllama)
+    return EventOllama
+
+
+def ask(message):
+    return client.post('/ai/chat', json={'message': message, 'today': '2026-11-29'}, headers=auth()).json()
+
+
+def test_add_request_returns_a_proposal_with_date_and_time_from_code(adding):
+    adding.extracted = {'title': 'Lunch', 'date': '2026-12-24', 'event_type': 'other'}   # model's date is wrong
+    body = ask('merkitse huomiseksi 12:00 lunch')
+    assert body['proposed_event'] == {'title': 'Lunch 12:00', 'event_date': '2026-11-30', 'event_type': 'other'}
+    assert 'ei ole vielä tallennettu' in body['response']
+
+
+@pytest.mark.parametrize('message,expected_date,expected_title', [
+    ('add lunch tomorrow at 12', '2026-11-30', 'Lunch 12:00'),
+    ('add lunch the day after tomorrow', '2026-12-01', 'Lunch'),
+    ('lisää lounas tänään klo 9.30', '2026-11-29', 'Lunch 09:30'),
+    ('add lunch on 3.12.', '2026-12-03', 'Lunch'),          # no relative word: the model's date
+])
+def test_relative_dates_and_times(adding, message, expected_date, expected_title):
+    adding.extracted = {'title': 'Lunch', 'date': '2026-12-03', 'event_type': 'other'}
+    event = ask(message)['proposed_event']
+    assert (event['event_date'], event['title']) == (expected_date, expected_title)
+
+
+@pytest.mark.parametrize('extracted', [
+    {'title': '', 'date': '2026-12-03', 'event_type': 'other'},
+    {'title': 'Lunch', 'date': 'someday', 'event_type': 'other'},
+    'not an object',
+])
+def test_unclear_add_request_asks_for_details(adding, extracted):
+    adding.extracted = extracted
+    body = ask('add something to my calendar')
+    assert 'proposed_event' not in body
+    assert 'Add Event' in body['response']
+
+
+def test_prompt_says_the_model_cannot_change_the_calendar():
+    assert 'cannot add, change or delete' in assistant.APP_GUIDE
+
+
+@pytest.mark.parametrize('message', ['miten lisään merkinnän kalenteriin?', 'How do I add an event?',
+                                     'mitä minulla on kalenterissa huomenna?', 'what is on my calendar?'])
+def test_questions_are_not_add_requests(adding, message):
+    adding.extracted = {'title': 'Calendar', 'date': '2026-11-30', 'event_type': 'note'}
+    assert 'proposed_event' not in client.post('/ai/chat', json={'message': message}, headers=auth()).json()
+
+
+def test_relative_day_is_left_out_of_the_title(adding):
+    adding.extracted = {'title': 'Lounas huomenna', 'date': '2026-11-30', 'event_type': 'other'}
+    assert ask('merkitse huomiseksi lounas')['proposed_event']['title'] == 'Lounas'
+
+
+@pytest.mark.parametrize('message,expected', [
+    ('lisää huomiseksi lounas', 'other'),
+    ('lisää huomiseksi tentti', 'exam'),
+    ('add a deadline tomorrow', 'deadline'),
+    ('add math homework tomorrow', 'assignment'),
+])
+def test_event_type_comes_from_the_words_used(adding, message, expected):
+    adding.extracted = {'title': 'Thing', 'date': '2026-11-30', 'event_type': 'assignment'}
+    assert ask(message)['proposed_event']['event_type'] == expected

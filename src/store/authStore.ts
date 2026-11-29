@@ -33,3 +33,11 @@ export const useAuthStore = create<AuthState>()(
     }
   )
 );
+
+// Chat, character and other stores keep the student's data in memory. Reloading on
+// logout drops all of it, so the next user of this tab can't see any of it.
+useAuthStore.subscribe((state, previous) => {
+  if (previous.isAuthenticated && !state.isAuthenticated) {
+    window.location.reload();
+  }
+});

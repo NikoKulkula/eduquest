@@ -11,7 +11,7 @@ import json
 import logging
 import os
 import re
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal
 
 import httpx
@@ -40,6 +40,7 @@ class ChatMessage(BaseModel):
 class AIChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     history: list[ChatMessage] = Field(default_factory=list, max_length=50)
+    today: date | None = None  # the browser's local date; the server clock is in UTC
 
 
 # --- System prompt ------------------------------------------------------------
@@ -103,7 +104,10 @@ automatically; the student then checks the lines next to the photo and presses '
 red line on the chart.
 - Profile page: add the Koski share link from Oma Opintopolku to import completed courses.
 - Character page: level, title and achievements grow from earned credits (20 XP per ECTS).
-- Curriculum page: the class's courses by study period."""
+- Curriculum page: the class's courses by study period.
+You cannot add, change or delete anything yourself. Never say that you have saved or booked \
+something. A new calendar entry is saved only when the student presses 'Add to calendar' under \
+a suggestion; they get one by asking, for example "add lunch tomorrow at 12"."""
 
 # Example exchanges shown to the model before the real conversation (few-shot).
 # Small models follow examples much more reliably than rules alone.
@@ -191,7 +195,7 @@ def build_messages(ctx: dict, history: list[ChatMessage], message: str) -> list[
 # time. Classifying first is an easy task even for a small model, and out-of-scope
 # requests then get a fixed reply from code: the model never gets to write one.
 
-TOPICS = ['in_scope', 'wellbeing', 'homework', 'programming', 'off_topic']
+TOPICS = ['in_scope', 'add_event', 'wellbeing', 'homework', 'programming', 'off_topic']
 BLOCKED = {'homework', 'programming', 'off_topic'}
 
 REFUSALS = {
@@ -218,6 +222,8 @@ CLASSIFY_PROMPT = """You sort messages sent to the study assistant of EduQuest, 
 with a calendar, a budget tracker, course progress and career guidance.
 
 topic:
+- add_event: asks you to add, mark or book a new entry in their calendar (asking HOW to add \
+one is in_scope)
 - in_scope: the student's studies, courses, credits, study planning, schedules, exam \
 preparation, their calendar or budget, career and skills for jobs, what a field of study \
 or career is like (for example data analytics, software development, AI), which subjects \
@@ -234,6 +240,9 @@ replies that continue the conversation (yes, no, ok, sure, tell me more, kyllä,
 okei, kerro lisää) belong to the same topic as the conversation they answer.
 
 Examples:
+"Add a deadline for Friday" -> add_event
+"Merkitse huomiseksi 12:00 lounas" -> add_event
+"How do I add an event?" -> in_scope
 "How do I scan a receipt?" -> in_scope
 "What skills do I need to become a data analyst?" -> in_scope
 "Kerro lisää data-analytiikasta" -> in_scope
@@ -323,6 +332,107 @@ async def classify(client: httpx.AsyncClient, message: str,
     return None
 
 
+# --- Calendar proposals -----------------------------------------------------------
+# The assistant never writes to the calendar. It proposes an entry, and the browser saves it
+# through the calendar API only after the student confirms.
+
+EXTRACT_SCHEMA = {
+    'type': 'object',
+    'properties': {
+        'title': {'type': 'string'},
+        'date': {'type': 'string', 'description': 'YYYY-MM-DD'},
+    },
+    'required': ['title', 'date'],
+}
+
+# Checked in this order: 'day after tomorrow' contains 'tomorrow', 'ylihuomenna' contains 'huomen'
+RELATIVE_DAYS = [
+    (re.compile(r'day after tomorrow|ylihuomen'), 2),
+    (re.compile(r'tomorrow|huomen|huomis'), 1),
+    (re.compile(r'\btoday\b|tänään'), 0),
+]
+# 'klo 12', 'at 9.30' or '14:00'. A bare '3.12' is a date, not a time.
+TIME_PATTERN = re.compile(r'\b(?:klo|kello|at)\s*(\d{1,2})(?:[:.](\d{2}))?\b|\b(\d{1,2}):(\d{2})\b')
+
+PROPOSAL_REPLIES = {
+    'en': "Suggested calendar entry: **{title}** on {date}. Nothing is saved yet: press "
+          "'Add to calendar' below if it is correct.",
+    'fi': "Ehdotus kalenteriin: **{title}**, {date}. Mitään ei ole vielä tallennettu: paina alta "
+          "'Add to calendar', jos tiedot ovat oikein.",
+}
+UNCLEAR_REPLIES = {
+    'en': "I couldn't work out what to add. Tell me the title and the day, for example "
+          "\"add lunch tomorrow at 12\", or use 'Add Event' on the Calendar page.",
+    'fi': "En saanut selvää, mitä lisätään. Kerro otsikko ja päivä, esimerkiksi "
+          "\"lisää lounas huomenna klo 12\", tai käytä Calendar-sivun 'Add Event' -nappia.",
+}
+
+
+# The model also called questions ("how do I add...?") add requests, so require an add verb
+ADD_VERBS = re.compile(r'\b(add|mark|book|put|schedule|create|remind)\b|lisä[äta]|merkit|merkkaa|varaa|laita|muistuta')
+QUESTION_START = re.compile(r'^\W*(how|what|when|where|which|why|do i|is there|miten|mitä|milloin|missä|mikä|miksi|onko)\b')
+
+# Event type from the student's own words: the model called a lunch an assignment
+TYPE_WORDS = [
+    (re.compile(r'\bexam\b|tentti|tentin|\bkoe\b'), 'exam'),
+    (re.compile(r'deadline|määräaika|palautus'), 'deadline'),
+    (re.compile(r'assignment|homework|tehtävä|harjoitus'), 'assignment'),
+    (re.compile(r'\bnote\b|muistiinpano'), 'note'),
+]
+
+
+def is_add_request(message: str) -> bool:
+    text = message.lower()
+    return bool(ADD_VERBS.search(text)) and not QUESTION_START.search(text)
+
+
+def _time_in(message: str) -> str | None:
+    match = TIME_PATTERN.search(message.lower())
+    if not match:
+        return None
+    hour = int(match.group(1) or match.group(3))
+    minute = int(match.group(2) or match.group(4) or 0)
+    return f'{hour:02d}:{minute:02d}' if hour < 24 and minute < 60 else None
+
+
+async def propose_event(client: httpx.AsyncClient, message: str, today: date) -> dict | None:
+    """The calendar entry the message asks for, or None if it isn't clear enough."""
+    days = '\n'.join(f'{d:%A} {d.isoformat()}' for d in (today + timedelta(n) for n in range(15)))
+    payload = {
+        'model': OLLAMA_MODEL,
+        'messages': [
+            {'role': 'system', 'content':
+                "Extract the calendar entry from the student's message. title: a short name for it "
+                "without the date or time, in the student's language. The first day below is today.\n" + days},
+            {'role': 'user', 'content': message},
+        ],
+        'format': EXTRACT_SCHEMA,
+        'stream': False,
+        'keep_alive': '30m',
+        'options': {'temperature': 0, 'num_ctx': NUM_CTX},
+    }
+    try:
+        response = await client.post(f"{OLLAMA_URL}/api/chat", json=payload)
+        response.raise_for_status()
+        found = json.loads(response.json()['message']['content'])
+        title = re.sub(r'(?i)\b(the day after tomorrow|tomorrow|today|ylihuomen\w*|huomen\w*|huomis\w*|tänään)\b',
+                       '', found['title'])
+        title = ' '.join(title.split()).strip(' ,-')[:190]
+        # Relative words are resolved here: the small model gets date arithmetic wrong
+        offset = next((n for pattern, n in RELATIVE_DAYS if pattern.search(message.lower())), None)
+        event_date = date.fromisoformat(found['date']) if offset is None else today + timedelta(offset)
+        if not title:
+            return None
+        event_type = next((t for pattern, t in TYPE_WORDS if pattern.search(message.lower())), 'other')
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+        logger.warning("Could not extract a calendar entry")
+        return None
+    time = _time_in(message)
+    if time and time not in title:
+        title = f'{title} {time}'  # events have no time field
+    return {'title': title, 'event_date': event_date.isoformat(), 'event_type': event_type}
+
+
 async def warm_up_model() -> None:
     """
     Loads the model into GPU memory when the API starts. The first load from disk
@@ -345,6 +455,14 @@ async def warm_up_model() -> None:
 async def chat(data: AIChatRequest, user_id: int = Depends(limit_ai)):
     async with httpx.AsyncClient(timeout=OLLAMA_TIMEOUT) as client:
         verdict = await classify(client, data.message, data.history)
+        if verdict and verdict['topic'] == 'add_event' and is_add_request(data.message):
+            language = detect_language(data.message, data.history)
+            event = await propose_event(client, data.message, data.today or date.today())
+            if event is None:
+                return {'response': UNCLEAR_REPLIES[language]}
+            shown = date.fromisoformat(event['event_date']).strftime('%d.%m.%Y')
+            return {'response': PROPOSAL_REPLIES[language].format(title=event['title'], date=shown),
+                    'proposed_event': event}
     if verdict and verdict['topic'] in BLOCKED:
         return {'response': REFUSALS[detect_language(data.message, data.history)][verdict['topic']]}
 

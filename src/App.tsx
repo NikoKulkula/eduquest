@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import NavigationBar from './components/NavigationBar';
+import ChatWidget from './components/AIAssistant/ChatWidget';
 import HomePage from './pages/HomePage';
 import CurriculumPage from './pages/CurriculumPage';
 import CharacterPage from './pages/CharacterPage';
@@ -25,7 +26,7 @@ function App() {
           <Routes>
             {/* Public Routes */}
             <Route path="/" element={<HomePage />} />
-            <Route path="/auth" element={isAuthenticated ? <Navigate to="/profile" /> : <AuthPage />} />
+            <Route path="/auth" element={<AuthPage />} />
 
             {/* Protected Routes */}
             <Route path="/calendar" element={<PrivateRoute><CalendarPage /></PrivateRoute>} />
@@ -40,6 +41,7 @@ function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           </main>
+          {isAuthenticated && <ChatWidget />}
         </div>
       </Router>
     </ThemeProvider>

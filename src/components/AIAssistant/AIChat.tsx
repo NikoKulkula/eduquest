@@ -5,7 +5,12 @@ import { MessageList } from './components/MessageList';
 import { SuggestedQuestions } from './components/SuggestedQuestions';
 import { ChatInput } from './components/ChatInput';
 
-const AIChat: React.FC = () => {
+interface AIChatProps {
+  compact?: boolean; // fill the parent, as in the floating window
+  autoFocus?: boolean;
+}
+
+const AIChat: React.FC<AIChatProps> = ({ compact = false, autoFocus = false }) => {
   const {
     input,
     setInput,
@@ -29,8 +34,12 @@ const AIChat: React.FC = () => {
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus, inputRef]);
+
   return (
-    <div className="flex h-[min(70vh,44rem)] min-h-[28rem] flex-col overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-soft dark:border-gray-800 dark:bg-gray-900">
+    <div className={`${compact ? 'h-full' : 'h-[min(70vh,44rem)] min-h-[28rem]'} flex flex-col overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-soft dark:border-gray-800 dark:bg-gray-900`}>
       <ChatHeader />
       <MessageList
         messages={messages}

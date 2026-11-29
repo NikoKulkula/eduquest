@@ -10,13 +10,17 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Load the user's saved events once
+  // Load the user's saved events, and again when the chat assistant adds one
   useEffect(() => {
-    calendarApi
-      .list()
-      .then(setEvents)
-      .catch(() => setError('Could not load your events.'))
-      .finally(() => setLoading(false));
+    const load = () =>
+      calendarApi
+        .list()
+        .then(setEvents)
+        .catch(() => setError('Could not load your events.'))
+        .finally(() => setLoading(false));
+    load();
+    window.addEventListener('calendar-changed', load);
+    return () => window.removeEventListener('calendar-changed', load);
   }, []);
 
   // Each change is saved first and only then shown, so the UI never shows unsaved data

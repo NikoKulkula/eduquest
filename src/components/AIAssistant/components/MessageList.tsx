@@ -14,7 +14,7 @@ export const MessageList: React.FC<MessageListProps> = ({ messages, isLoading, m
   <div className="flex-1 space-y-4 overflow-y-auto scroll-smooth px-4 py-5 sm:px-5" aria-live="polite">
     <AnimatePresence initial={false} mode="popLayout">
       {messages.map((message, index) => (
-        <MessageComponent key={index} message={message} />
+        <MessageComponent key={index} index={index} message={message} />
       ))}
       {isLoading && (
         <motion.div

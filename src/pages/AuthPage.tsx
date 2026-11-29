@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Mail, Lock, User, ArrowLeft, GraduationCap, Loader2, Trophy, CalendarCheck, Sparkles } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
@@ -56,6 +56,8 @@ const AuthPage = () => {
   }, [isLogin, classOptions.length]);
   const navigate = useNavigate();
   const login = useAuthStore((state) => state.login);
+  // Checked once on arrival: a redirect that reacted to login() would override the navigate below
+  const [alreadyLoggedIn] = useState(() => useAuthStore.getState().isAuthenticated);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,7 +72,8 @@ const AuthPage = () => {
         const { user, token } = await auth.register(formData);
         login(user, token);
       }
-      navigate('/profile');
+      // A new account goes to the profile to add the Koski link; logging in lands on the home page
+      navigate(isLogin ? '/' : '/profile');
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Authentication failed');
     } finally {
@@ -84,6 +87,8 @@ const AuthPage = () => {
       [e.target.name]: e.target.value
     });
   };
+
+  if (alreadyLoggedIn) return <Navigate to="/" replace />;
 
   return (
     <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-7xl items-center gap-12 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:px-8">
