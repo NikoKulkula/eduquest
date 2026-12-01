@@ -283,7 +283,7 @@ def test_prompt_says_the_model_cannot_change_the_calendar():
 
 @pytest.mark.parametrize('message', ['miten lisään merkinnän kalenteriin?', 'How do I add an event?',
                                      'mitä minulla on kalenterissa huomenna?', 'what is on my calendar?'])
-def test_questions_are_not_add_requests(adding, message):
+def test_questions_are_not_add_requests(adding, agenda, message):
     adding.extracted = {'title': 'Calendar', 'date': '2026-11-30', 'event_type': 'note'}
     assert 'proposed_event' not in client.post('/ai/chat', json={'message': message}, headers=auth()).json()
 
@@ -529,3 +529,153 @@ def test_two_matching_entries_are_listed_and_the_answer_continues(two_lunches):
 
 def test_describing_an_unconfirmed_change_as_done_is_caught():
     assert assistant.FALSE_CLAIM.search('kalenterissa on nyt merkintä: **lounas 12:00** päivältä 03.12.2026.')
+
+
+# --- What's on a day --------------------------------------------------------------
+
+WEDNESDAY = date(2026, 12, 2)
+AGENDA = {
+    date(2026, 12, 3): [{'title': 'Database exam', 'event_date': date(2026, 12, 3), 'event_type': 'exam', 'completed': False},
+                        {'title': 'Essay', 'event_date': date(2026, 12, 3), 'event_type': 'assignment', 'completed': True}],
+    date(2026, 12, 4): [{'title': 'Lounas 12:00', 'event_date': date(2026, 12, 4), 'event_type': 'other', 'completed': False}],
+}
+
+
+@pytest.fixture
+def agenda(monkeypatch, guarded):
+    asked = []
+
+    async def fake_agenda(user_id, start, end):
+        asked.append((user_id, start, end))
+        entries = [e for d in sorted(AGENDA) if start <= d <= end for e in AGENDA[d]]
+        following = next((AGENDA[d][0] for d in sorted(AGENDA) if d > end), None)
+        return entries, following
+
+    monkeypatch.setattr(assistant.assistant_context, 'load_agenda', fake_agenda)
+    return asked
+
+
+def ask_on(message, today=WEDNESDAY, ui_language='fi'):
+    return client.post('/ai/chat', json={'message': message, 'today': today.isoformat(), 'ui_language': ui_language},
+                       headers=auth(user_id=3)).json()
+
+
+def test_tomorrow_is_answered_from_the_database(agenda, guarded):
+    body = ask_on('Mitä minulla on huomenna')
+    assert agenda == [(3, date(2026, 12, 3), date(2026, 12, 3))]  # the logged-in user's own entries
+    assert body['response'] == ('Huomenna (to 3.12.) kalenterissasi on:\n\n'
+                                '- **Database exam** (tentti)\n- **Essay** (tehtävä, tehty)')
+    assert guarded.calls == []                                   # the model never answers
+
+
+def test_an_empty_day_names_the_next_entry(agenda):
+    body = ask_on('Onko minulla tänään jotain?')
+    assert body['response'] == ('Kalenterissasi ei ole merkintöjä tänään (ke 2.12.). '
+                                'Seuraava merkintä on **Database exam** huomenna (to 3.12.).')
+
+
+def test_a_lunch_is_not_called_a_task(agenda):
+    body = ask_on('what do I have on friday?', ui_language='en')
+    assert body['response'] == 'The day after tomorrow (Fri 4 Dec) you have:\n\n- **Lounas 12:00**'
+
+
+@pytest.mark.parametrize('message,expected', [
+    ('Mitä minulla on huomenna', date(2026, 12, 3)),
+    ('mitä mulla on ylihuomenna?', date(2026, 12, 4)),
+    ('Mitä kalenterissani on 10.12.?', date(2026, 12, 10)),
+    ('onko minulla perjantaina tenttiä', date(2026, 12, 4)),
+    ('Mitä minulla on keskiviikkona?', WEDNESDAY),               # today is Wednesday
+    ('mitä minulla on maanantaina', date(2026, 12, 7)),          # the next Monday
+    ("What's on tomorrow?", date(2026, 12, 3)),
+    ('Do I have anything on 24.12.?', date(2026, 12, 24)),
+])
+def test_agenda_questions(message, expected):
+    assert assistant.agenda_question(message, WEDNESDAY) == (expected, expected, None)
+
+
+@pytest.mark.parametrize('message,expected', [
+    # Today is Wednesday 2.12.: next week is Monday 7.12. to Sunday 13.12.
+    ('Onko ensiviikolla mitään', (date(2026, 12, 7), date(2026, 12, 13), 'next_week')),
+    ('mitä minulla on ensi viikolla?', (date(2026, 12, 7), date(2026, 12, 13), 'next_week')),
+    ('What do I have next week?', (date(2026, 12, 7), date(2026, 12, 13), 'next_week')),
+    ('onko minulla jotain tällä viikolla', (WEDNESDAY, date(2026, 12, 6), 'this_week')),
+    ('Onko viikonloppuna jotain?', (date(2026, 12, 5), date(2026, 12, 6), 'weekend')),
+    ('anything next weekend?', (date(2026, 12, 5), date(2026, 12, 6), 'weekend')),
+    ('mitä minulla on ensi kuussa', (date(2027, 1, 1), date(2027, 1, 31), 'next_month')),
+    ('mitä minulla on tässä kuussa', (WEDNESDAY, date(2026, 12, 31), 'this_month')),
+    ('mitä minulla on ensi viikon maanantaina', (date(2026, 12, 7), date(2026, 12, 7), None)),
+    ('Mitä huomenna on?', (date(2026, 12, 3), date(2026, 12, 3), None)),
+])
+def test_period_questions(message, expected):
+    assert assistant.agenda_question(message, WEDNESDAY) == expected
+
+
+def test_the_weekend_on_a_sunday_is_today():
+    sunday = date(2026, 12, 6)
+    assert assistant.period_dates('weekend', sunday) == (sunday, sunday)
+    assert assistant.period_dates('next_week', sunday) == (date(2026, 12, 7), date(2026, 12, 13))
+
+
+def test_next_week_lists_each_entry_with_its_day(agenda):
+    body = ask_on('Onko ensiviikolla mitään')
+    assert agenda[0][1:] == (date(2026, 12, 7), date(2026, 12, 13))
+    assert body['response'] == 'Kalenterissasi ei ole merkintöjä ensi viikolla (7.–13.12.).'
+    body = ask_on('Onko tällä viikolla mitään?')
+    assert body['response'] == ('Tällä viikolla (2.–6.12.) kalenterissasi on:\n\n'
+                                '- to 3.12.: **Database exam** (tentti)\n- to 3.12.: **Essay** (tehtävä, tehty)\n'
+                                '- pe 4.12.: **Lounas 12:00**')
+    body = ask_on('anything this week?', ui_language='en')
+    assert body['response'].startswith('This week (2–6 Dec) you have:\n\n- Thu 3 Dec: **Database exam** (exam)')
+
+
+def test_a_long_list_is_cut(monkeypatch, agenda):
+    many = [{'title': f'Task {i}', 'event_date': date(2026, 12, 10), 'event_type': 'other', 'completed': False}
+            for i in range(assistant.assistant_context.MAX_AGENDA_EVENTS + 1)]
+
+    async def lots(user_id, start, end):
+        return many, None
+
+    monkeypatch.setattr(assistant.assistant_context, 'load_agenda', lots)
+    lines = ask_on('mitä minulla on ensi kuussa')['response'].split('\n')
+    assert lines[-1] == '- …ja lisää Kalenteri-sivulla'
+    assert len([line for line in lines if '**Task' in line]) == assistant.assistant_context.MAX_AGENDA_EVENTS
+
+
+def test_month_names_across_a_month_boundary():
+    assert assistant.describe_period(date(2026, 12, 28), date(2027, 1, 3), 'next_week', 'fi') == 'ensi viikolla (28.12.–3.1.)'
+    assert assistant.describe_period(date(2026, 12, 28), date(2027, 1, 3), 'next_week', 'en') == 'next week (28 Dec – 3 Jan)'
+
+
+@pytest.mark.parametrize('message', [
+    'siirrä lounas huomiselle',                  # a request, not a question
+    'lisää lounas huomenna klo 12',
+    'Mitä minun pitäisi opiskella huomenna?',    # advice: the model answers
+    'Mitä minulla on?',                          # no day
+    'Mitä minulla on maanantaina tai tiistaina?',
+    'What should I focus on today?',
+    'Onko huomenna jotain vinkkejä tenttiin?',  # asks for tips
+    'Mitä minulla on ensi viikolla tai ensi kuussa? siirrä lounas',
+])
+def test_not_agenda_questions(message):
+    assert assistant.agenda_question(message, WEDNESDAY) is None
+
+
+def test_english_days():
+    assert assistant.describe_day(date(2026, 12, 3), WEDNESDAY, 'en') == 'tomorrow (Thu 3 Dec)'
+    assert assistant.describe_day(date(2026, 12, 10), WEDNESDAY, 'en') == 'on Thursday 10 Dec'
+    assert assistant.describe_day(date(2026, 12, 10), WEDNESDAY, 'fi') == 'torstaina 10.12.'
+
+
+def test_the_models_facts_use_the_browsers_date(monkeypatch, guarded):
+    # Just after midnight in Finland the server's UTC clock is still on the previous day
+    guarded.verdict = {'topic': 'in_scope'}
+    days = []
+
+    async def fake_context(user_id, today=None):
+        days.append(today)
+        return {**CONTEXT, 'today': today}
+
+    monkeypatch.setattr(assistant.assistant_context, 'load_student_context', fake_context)
+    client.post('/ai/chat', json={'message': 'Mitä opiskelen seuraavaksi?', 'today': '2026-12-02'}, headers=auth())
+    assert days == [WEDNESDAY]
+    assert 'Today is 2026-12-02' in guarded.calls[-1]['messages'][0]['content']

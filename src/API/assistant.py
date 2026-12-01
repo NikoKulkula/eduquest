@@ -680,6 +680,171 @@ async def warm_up_model() -> None:
         logger.warning("Could not preload the language model: %s", type(e).__name__)
 
 
+# --- What's on a day --------------------------------------------------------------
+# "Mitä minulla on huomenna?" is answered in code from the database. The model got the
+# day wrong and called a lunch a task.
+
+AGENDA_QUESTION = re.compile(
+    r"\b(what do i have|what have i got|what'?s (on|planned|happening|in my calendar)|do i have"
+    r"|have i got|is there anything|anything (on|planned|in my calendar))\b|^\W*anything\b"
+    r"|\b(mitä|onko)\b.*\b(minulla|mulla|mul|kalenteri\w*|ohjelma\w*|tapahtuu)\b"
+    # 'Onko ensi viikolla mitään?', 'Mitä huomenna on?'; not 'onko huomenna jotain vinkkejä'
+    r"|^\W*onko\b.*\b(mitään|jotain|jotakin)\W*$|^\W*mitä\b.*\bon\W*$")
+# Longer periods. The weekend first: 'next weekend' contains 'next week'.
+PERIOD_WORDS = [
+    (re.compile(r'weekend|viikonlop'), 'weekend'),
+    (re.compile(r'next week|ensi\s*viiko|seuraava\w* viiko'), 'next_week'),
+    (re.compile(r'this week|tällä viikolla|tämän viikon|tätä viikkoa'), 'this_week'),
+    (re.compile(r'next month|ensi\s*kuu|seuraava\w* kuu'), 'next_month'),
+    (re.compile(r'this month|tässä kuussa|tämän kuun'), 'this_month'),
+]
+PERIOD_NAMES = {
+    'en': {'weekend': 'this weekend', 'next_week': 'next week', 'this_week': 'this week',
+           'next_month': 'next month', 'this_month': 'this month'},
+    'fi': {'weekend': 'viikonloppuna', 'next_week': 'ensi viikolla', 'this_week': 'tällä viikolla',
+           'next_month': 'ensi kuussa', 'this_month': 'tässä kuussa'},
+}
+# Python's weekday(): Monday = 0
+WEEKDAY_WORDS = [
+    re.compile(r'\bmonday\b|maanantai'), re.compile(r'\btuesday\b|tiistai'),
+    re.compile(r'\bwednesday\b|keskiviik'), re.compile(r'\bthursday\b|torstai'),
+    re.compile(r'\bfriday\b|perjanta'), re.compile(r'\bsaturday\b|lauantai'),
+    re.compile(r'\bsunday\b|sunnunta'),
+]
+DAY_NAMES = {
+    'en': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+    'fi': ['maanantaina', 'tiistaina', 'keskiviikkona', 'torstaina', 'perjantaina', 'lauantaina', 'sunnuntaina'],
+}
+SHORT_DAY_NAMES = {
+    'en': ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    'fi': ['ma', 'ti', 'ke', 'to', 'pe', 'la', 'su'],
+}
+MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+NEAR_DAYS = {
+    'en': {0: 'today', 1: 'tomorrow', 2: 'the day after tomorrow'},
+    'fi': {0: 'tänään', 1: 'huomenna', 2: 'ylihuomenna'},
+}
+# The calendar's own names; 'other' is left out (a lunch is just a lunch)
+TYPE_NAMES = {
+    'en': {'deadline': 'deadline', 'exam': 'exam', 'assignment': 'assignment', 'note': 'note'},
+    'fi': {'deadline': 'määräaika', 'exam': 'tentti', 'assignment': 'tehtävä', 'note': 'muistiinpano'},
+}
+AGENDA_REPLIES = {
+    'en': {'some': "{when} you have:\n\n{items}", 'none': "You have nothing in your calendar {when}.",
+           'next': " The next entry is **{title}** {when}.", 'done': 'done',
+           'more': "- …and more on the Calendar page"},
+    'fi': {'some': "{when} kalenterissasi on:\n\n{items}", 'none': "Kalenterissasi ei ole merkintöjä {when}.",
+           'next': " Seuraava merkintä on **{title}** {when}.", 'done': 'tehty',
+           'more': "- …ja lisää Kalenteri-sivulla"},
+}
+
+
+def period_dates(period: str, today: date) -> tuple[date, date]:
+    """The days of 'this week', 'next week' (Monday to Sunday), 'the weekend' or a month, from today on."""
+    monday = today - timedelta(days=today.weekday())
+    if period == 'this_week':
+        return today, monday + timedelta(days=6)
+    if period == 'next_week':
+        return monday + timedelta(days=7), monday + timedelta(days=13)
+    if period == 'weekend':
+        return max(today, monday + timedelta(days=5)), monday + timedelta(days=6)
+    first_of_next = (today.replace(day=1) + timedelta(days=32)).replace(day=1)
+    if period == 'this_month':
+        return today, first_of_next - timedelta(days=1)
+    return first_of_next, (first_of_next + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+
+
+def asked_period(message: str, today: date) -> tuple[date, date, str | None] | None:
+    """
+    What a question is about: one day (a date, 'huomenna', 'perjantaina', 'ensi viikon
+    maanantaina') or a period ('ensi viikolla'), as (start, end, period). None if unclear.
+    """
+    text = message.lower()
+    written = dates_in(message, today)
+    if written:
+        return (written[0], written[0], None) if len(set(written)) == 1 else None
+    offset = next((n for pattern, n in RELATIVE_DAYS if pattern.search(text)), None)
+    if offset is not None:
+        day = today + timedelta(offset)
+        return day, day, None
+    weekdays = [i for i, pattern in enumerate(WEEKDAY_WORDS) if pattern.search(text)]
+    period = next((p for pattern, p in PERIOD_WORDS if pattern.search(text)), None)
+    if len(weekdays) > 1:
+        return None
+    if weekdays and period in ('this_week', 'next_week'):
+        monday = today - timedelta(days=today.weekday()) + timedelta(days=7 if period == 'next_week' else 0)
+        day = monday + timedelta(days=weekdays[0])
+        return day, day, None
+    if period:
+        return (*period_dates(period, today), period)
+    if weekdays:
+        day = today + timedelta((weekdays[0] - today.weekday()) % 7)   # the next one, today included
+        return day, day, None
+    return None
+
+
+def agenda_question(message: str, today: date) -> tuple[date, date, str | None] | None:
+    """The days of a 'what do I have on ...' question; None for anything else, such as requests."""
+    text = message.lower()
+    if not AGENDA_QUESTION.search(text) or CHANGE_VERBS.search(text) or ADD_VERBS.search(text):
+        return None
+    return asked_period(message, today)
+
+
+def short_date(day: date, language: str) -> str:
+    return f"{day.day}.{day.month}." if language == 'fi' else f"{day.day} {MONTHS_EN[day.month - 1]}"
+
+
+def describe_period(start: date, end: date, period: str, language: str) -> str:
+    """'ensi viikolla (7.–13.12.)', 'next week (7–13 Dec)'."""
+    if start == end:
+        days = short_date(start, language)
+    elif start.month == end.month:
+        days = f"{start.day}.–{short_date(end, 'fi')}" if language == 'fi' else f"{start.day}–{short_date(end, 'en')}"
+    else:
+        days = f"{short_date(start, language)}–{short_date(end, language)}" if language == 'fi' \
+            else f"{short_date(start, language)} – {short_date(end, language)}"
+    return f"{PERIOD_NAMES[language][period]} ({days})"
+
+
+def describe_day(day: date, today: date, language: str) -> str:
+    """'huomenna (to 3.12.)', 'perjantaina 4.12.'; 'tomorrow (Thu 3 Dec)', 'on Friday 4 Dec'."""
+    near = NEAR_DAYS[language].get((day - today).days)
+    if language == 'fi':
+        short = f"{day.day}.{day.month}."
+        named = f"{DAY_NAMES['fi'][day.weekday()]} {short}"
+    else:
+        short = f"{day.day} {MONTHS_EN[day.month - 1]}"
+        named = f"on {DAY_NAMES['en'][day.weekday()]} {short}"
+    if near:
+        return f"{near} ({SHORT_DAY_NAMES[language][day.weekday()]} {short})"
+    return named
+
+
+def agenda_reply(asked: tuple[date, date, str | None], today: date, entries: list[dict],
+                 following: dict | None, language: str) -> str:
+    start, end, period = asked
+    texts = AGENDA_REPLIES[language]
+    when = describe_period(start, end, period, language) if period else describe_day(start, today, language)
+    if entries:
+        lines = []
+        for e in entries[:assistant_context.MAX_AGENDA_EVENTS]:
+            notes = [TYPE_NAMES[language].get(e['event_type'])] + ([texts['done']] if e.get('completed') else [])
+            notes = [n for n in notes if n]
+            # Over several days each entry says its day
+            day = f"{SHORT_DAY_NAMES[language][e['event_date'].weekday()]} {short_date(e['event_date'], language)}: " \
+                if period else ''
+            lines.append(f"- {day}**{e['title']}**" + (f" ({', '.join(notes)})" if notes else ''))
+        if len(entries) > assistant_context.MAX_AGENDA_EVENTS:
+            lines.append(texts['more'])
+        return texts['some'].format(when=when[0].upper() + when[1:], items='\n'.join(lines))
+    reply = texts['none'].format(when=when)
+    if following:
+        reply += texts['next'].format(title=following['title'],
+                                      when=describe_day(following['event_date'], today, language))
+    return reply
+
+
 # --- Route ----------------------------------------------------------------------
 
 async def _change_reply(client: httpx.AsyncClient, message: str, history: list[ChatMessage],
@@ -724,6 +889,12 @@ async def chat(data: AIChatRequest, user_id: int = Depends(limit_ai)):
     if last_answer.startswith(SUGGESTION_STARTS) and CONFIRM_WORDS.search(text) and len(text.split()) <= 6:
         return {'response': CONFIRM_HINTS[language]}
 
+    # 'Mitä minulla on huomenna?': straight from the database, the model never answers it
+    asked = agenda_question(data.message, today)
+    if asked is not None:
+        entries, following = await assistant_context.load_agenda(user_id, asked[0], asked[1])
+        return {'response': agenda_reply(asked, today, entries, following, language)}
+
     async with httpx.AsyncClient(timeout=OLLAMA_TIMEOUT) as client:
         # 'tuo lounas' answering 'which entry do you mean?': the two messages together are the request
         asked = [r[:40] for r in UNCLEAR_CHANGE_REPLIES.values()] + [r.split('{')[0] for r in WHICH_ENTRY_REPLIES.values()]
@@ -749,7 +920,8 @@ async def chat(data: AIChatRequest, user_id: int = Depends(limit_ai)):
     if verdict and verdict['topic'] in BLOCKED:
         return {'response': REFUSALS[detect_language(data.message, data.history, data.ui_language or 'en')][verdict['topic']]}
 
-    ctx = await assistant_context.load_student_context(user_id, date.today())
+    # The browser's date: the server clock is in UTC, still yesterday after midnight in Finland
+    ctx = await assistant_context.load_student_context(user_id, today)
     payload = {
         'model': OLLAMA_MODEL,
         'messages': build_messages(ctx, data.history, data.message),

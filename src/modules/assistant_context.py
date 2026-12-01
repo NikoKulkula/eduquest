@@ -38,6 +38,37 @@ async def load_calendar_events(user_id: int, today: date) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+AGENDA_LOOKAHEAD = 60
+MAX_AGENDA_EVENTS = 25
+
+
+async def load_agenda(user_id: int, start: date, end: date) -> tuple[list[dict], dict | None]:
+    """
+    The student's entries from start to end (one more than MAX_AGENDA_EVENTS tells there are
+    more), and the next unfinished one after end, within two months.
+    """
+    conn = await get_connect()
+    try:
+        entries = await conn.fetch(
+            """
+            SELECT title, event_date, event_type, completed FROM calendar_events
+            WHERE user_id = $1 AND event_date BETWEEN $2 AND $3 ORDER BY event_date, title LIMIT $4
+            """,
+            user_id, start, end, MAX_AGENDA_EVENTS + 1,
+        )
+        following = await conn.fetchrow(
+            """
+            SELECT title, event_date, event_type, completed FROM calendar_events
+            WHERE user_id = $1 AND NOT completed AND event_date > $2 AND event_date <= $3
+            ORDER BY event_date, title LIMIT 1
+            """,
+            user_id, end, end + timedelta(days=AGENDA_LOOKAHEAD),
+        )
+    finally:
+        await conn.close()
+    return [dict(r) for r in entries], dict(following) if following else None
+
+
 async def load_student_context(user_id: int, today: date | None = None) -> dict:
     today = today or date.today()
     conn = await get_connect()
