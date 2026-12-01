@@ -41,6 +41,8 @@ class AIChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     history: list[ChatMessage] = Field(default_factory=list, max_length=50)
     today: date | None = None  # the browser's local date; the server clock is in UTC
+    # The interface language: decides the reply language when the message itself doesn't
+    ui_language: Literal['fi', 'en'] | None = None
 
 
 # --- System prompt ------------------------------------------------------------
@@ -160,7 +162,11 @@ def _format_facts(ctx: dict) -> str:
     events = ctx.get('events') or []
     if events:
         lines.append("UPCOMING TASKS in the student's calendar (next 14 days):")
-        lines += [f"- {e['event_date'].isoformat()}: {e['title']} ({e['event_type']})" for e in events]
+        # Today and tomorrow spelled out: the small model got 'what do I have tomorrow' wrong
+        relative = {0: 'TODAY', 1: 'TOMORROW'}
+        lines += [f"- {e['event_date'].isoformat()} {e['event_date']:%A}"
+                  f"{' (' + relative[(e['event_date'] - ctx['today']).days] + ')' if (e['event_date'] - ctx['today']).days in relative else ''}"
+                  f": {e['title']} ({e['event_type']})" for e in events]
     else:
         lines.append("UPCOMING TASKS: none in the calendar for the next 14 days.")
 
@@ -248,6 +254,8 @@ Examples:
 "Merkitse huomiseksi 12:00 lounas" -> add_event
 "Siirrä lounas huomiseksi" -> change_event
 "Anteeksi se olikin huomenna, voitko siirtää sen" -> change_event
+"Muuta 1.12 lounas 2.12" -> change_event
+"se lounas on oikeasti 2.12.2026 klo 12" (correcting an entry) -> change_event
 "Poista perjantain tentti" -> change_event
 "Delete the exam on Friday" -> change_event
 "How do I delete an event?" -> in_scope
@@ -287,6 +295,8 @@ FINNISH_WORDS = {
     'voitko', 'minun', 'minulla', 'minulle', 'minä', 'mina', 'sinä', 'sinun', 'kyllä', 'kylla', 'joo',
     'ei', 'ja', 'tai', 'kun', 'että', 'etta', 'kiitos', 'moi', 'hei', 'entä', 'enta', 'kerro', 'lisää',
     'okei', 'tämä', 'tama', 'olen', 'oli', 'ovat', 'kirjoita', 'auta', 'voisitko', 'pitäisi', 'kannattaa',
+    'muuta', 'siirrä', 'siirra', 'poista', 'peru', 'korjaa', 'vaihda', 'lisää', 'merkitse', 'huomenna',
+    'tänään', 'tanaan', 'ylihuomenna', 'oikeasti', 'olikin',
 }
 ENGLISH_WORDS = {
     'the', 'a', 'an', 'is', 'are', 'was', 'what', 'why', 'how', 'who', 'when', 'where', 'which', 'my',
@@ -297,7 +307,7 @@ ENGLISH_WORDS = {
 FINNISH_PATTERN = re.compile(r'(ssa|ssä|sta|stä|lla|llä|lta|ltä|lle|ksi|tta|ttä|aa|ää|ii|uu|yy|oo)$')
 
 
-def detect_language(message: str, history: list[ChatMessage] = ()) -> str:
+def detect_language(message: str, history: list[ChatMessage] = (), fallback: str = 'en') -> str:
     """
     'fi' or 'en', decided in code, not by the model (it called a Finnish question
     containing 'KeyError' English). Scores Finnish and English signals; short or
@@ -312,8 +322,8 @@ def detect_language(message: str, history: list[ChatMessage] = ()) -> str:
         return 'fi' if finnish > english else 'en'
     for m in reversed(list(history)):
         if m.role == 'user':
-            return detect_language(m.content)
-    return 'en'
+            return detect_language(m.content, fallback=fallback)
+    return fallback
 
 
 async def classify(client: httpx.AsyncClient, message: str,
@@ -393,6 +403,11 @@ UNCLEAR_CHANGE_REPLIES = {
     'fi': "En ole varma, mitä merkintää tarkoitat tai mihin se siirretään. Kerro merkinnän nimi ja "
           "uusi päivä, esimerkiksi \"siirrä lounas perjantaille\", tai muokkaa sitä Kalenteri-sivulla.",
 }
+# Several entries match ('lounas' on two days): list them instead of guessing
+WHICH_ENTRY_REPLIES = {
+    'en': "Which one do you mean: {options}? Answer with its day, for example \"{example}\".",
+    'fi': "Mitä näistä tarkoitat: {options}? Vastaa merkinnän päivällä, esimerkiksi \"{example}\".",
+}
 NO_EVENTS_REPLIES = {
     'en': "There are no entries in your calendar around now that I could change.",
     'fi': "Kalenterissasi ei ole lähiaikoina merkintöjä, joita voisin muuttaa.",
@@ -420,13 +435,112 @@ def is_add_request(message: str) -> bool:
 # Moving or deleting an existing entry. Checked in code like adding: the classifier alone
 # also sent questions ("how do I delete...?") here.
 CHANGE_VERBS = re.compile(
-    r'\b(move|moved|reschedule|postpone|delete|remove|cancel|change the date)\b|siirr|siirtä|poista|peru|vaihda päiv')
+    r'\b(move|reschedule|postpone|delete|remove|cancel|change|update|correct|fix|edit)\b'
+    r'|siirr|siirtä|siirto|poista|peru|muuta|muutt|korjaa|korjat|vaihda|vaihta|myöhäst|aikaist')
 DELETE_VERBS = re.compile(r'\b(delete|remove|cancel)\b|poista|peru')
+# '2.12', '2.12.' or '2.12.2026'. Not '9.30' after 'klo'/'at' (a time)
+DATE_PATTERN = re.compile(r'(?<![\d.:])(?<!klo )(?<!at )(\d{1,2})\.(\d{1,2})\.?(\d{4})?(?![\d:])')
+WEEKDAYS = re.compile(r'\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b'
+                      r'|maanantai|tiistai|keskiviik|torstai|perjanta|lauantai|sunnunta')
+# Words in the model's answer that claim a calendar change it can't make
+FALSE_CLAIM = re.compile(
+    r"\b(lisäsin|siirsin|poistin|merkitsin|muutin|tallensin|korjasin|päivitin)\b"
+    r"|\b(on|ovat) nyt (merkitty|lisätty|siirretty|poistettu|tallennettu|muutettu|päivitetty)"
+    r"|\bi(?: have|'ve)? (added|moved|deleted|removed|saved|updated|changed|scheduled|booked)\b"
+    r"|\b(has|have) been (added|moved|deleted|removed|saved|updated|changed|scheduled)\b"
+    # Settings it can't change either, such as the daily budget goal
+    r"|\b(asetin|asetan|määritin|määrittelen|vaihdoin|pienensin|suurensin)\b|\btavoitteesi on nyt\b"
+    r"|\bi(?:'ve| have)? set your\b|\byour (daily )?goal is now\b"
+    r"|\b(olen|olemme) (nyt )?(lisännyt|siirtänyt|poistanut|merkinnyt|muuttanut|tallentanut|asettanut|päivittänyt|korjannut)\b"
+    # The model copying the suggestion format: only code makes suggestions (they come with a button)
+    r"|\b(siirretään|poistetaan|lisätään|ehdotus kalenteriin|suggested change|suggested calendar entry)\b"
+    # Describing an unconfirmed suggestion as done ('kalenterissa on nyt merkintä ... 03.12.')
+    r"|\bkalenteri(ssa|ssasi|ssäsi)? on nyt merkint|\bis now (in|on) your calendar\b")
+# Short answers to a suggestion: the button does it, the assistant can't
+CONFIRM_WORDS = re.compile(r"\b(kyllä|joo|juu|ok|okei|tee se|tee niin|teeppä|hyväksyn|vahvistan|yes|yep|sure|do it|go ahead|confirm)\b")
+CONFIRM_HINTS = {
+    'en': "Confirm the change with the button under the suggestion. I can't press it for you, so "
+          "nothing changes until you do.",
+    'fi': "Vahvista muutos ehdotuksen alla olevalla napilla. En voi painaa sitä puolestasi, joten "
+          "mitään ei muutu ennen kuin painat sitä.",
+}
+SUGGESTION_STARTS = ('Ehdotus', 'Suggested')
+HONEST_REPLIES = {
+    'en': "I can't change your data myself, and nothing has been changed. For the calendar, ask me "
+          "for example \"move lunch to 2.12.\" or \"add lunch tomorrow at 12\", and I'll suggest the "
+          "change for you to confirm. The daily budget goal is set on the Budget page.",
+    'fi': "En voi muuttaa tietojasi itse, eikä mitään ole muutettu. Kalenteria varten pyydä esimerkiksi "
+          "\"siirrä lounas 2.12.\" tai \"lisää lounas huomenna klo 12\", niin teen muutoksesta "
+          "ehdotuksen, jonka voit vahvistaa. Päivätavoitteen voit asettaa Budjetti-sivulla.",
+}
 
 
-def is_change_request(message: str) -> bool:
+def dates_in(message: str, today: date) -> list[date]:
+    """Dates written as numbers ('2.12', '2.12.2026'). Without a year: the next one from today."""
+    found = []
+    for day, month, year in DATE_PATTERN.findall(message):
+        try:
+            when = date(int(year) if year else today.year, int(month), int(day))
+        except ValueError:
+            continue
+        if not year and when < today - timedelta(days=180):
+            when = when.replace(year=today.year + 1)
+        found.append(when)
+    return found
+
+
+def mentions_a_day(message: str, today: date) -> bool:
     text = message.lower()
-    return bool(CHANGE_VERBS.search(text)) and not QUESTION_START.search(text)
+    return bool(dates_in(message, today) or WEEKDAYS.search(text)
+                or any(pattern.search(text) for pattern, _ in RELATIVE_DAYS))
+
+
+def is_change_request(message: str, topic: str | None = 'change_event', today: date | None = None) -> bool:
+    """
+    A request to move or delete an entry: a change verb, or a correction with a new day
+    ('se lounas on oikeasti 2.12') when the classifier saw a calendar request. Never a question.
+    """
+    text = message.lower()
+    if QUESTION_START.search(text):
+        return False
+    has_day = mentions_a_day(message, today or date.today())
+    if CHANGE_VERBS.search(text):
+        # 'Muuta budjettitavoitetta' is a change too: without the classifier's word, a day must be named
+        return topic == 'change_event' or (topic in ('add_event', 'in_scope', None) and has_day)
+    return topic in ('change_event', 'add_event') and not ADD_VERBS.search(text) and has_day
+
+
+def _word_stems(text: str) -> set[str]:
+    # First 4 letters: 'lounas', 'lounaan' and 'lounaalle' all match
+    return {w[:4] for w in re.findall(r'[a-zåäö]{3,}', text.lower())}
+
+
+# 'move it', 'siirrä se': the entry was named earlier in the conversation
+REFERS_BACK = re.compile(r'\b(it|that|this|se|sen|sitä|tämä|tämän|tuo|tuon)\b')
+
+
+def about_an_entry(message: str, events: list[dict], today: date) -> bool:
+    """The message names one of the entries, a day, or refers back to one ('move it')."""
+    words = _word_stems(message)
+    return (any(_word_stems(re.sub(r'\d', ' ', e['title'])) & words for e in events)
+            or mentions_a_day(message, today) or bool(REFERS_BACK.search(message.lower())))
+
+
+def pick_entry(message: str, events: list[dict], today: date) -> dict | None:
+    """The entry the message names, decided in code when it is unambiguous."""
+    if len(events) == 1:
+        return events[0]
+    words = _word_stems(message)
+    named = [e for e in events if _word_stems(re.sub(r'\d', ' ', e['title'])) & words]
+    mentioned = set(dates_in(message, today))
+    on_mentioned_day = [e for e in (named or events) if e['event_date'] in mentioned]
+    # 'klo 12' matches the title 'Lounas 12:00' (times are part of the title)
+    time = _time_in(message)
+    at_mentioned_time = [e for e in (named or events) if time and time in e['title']]
+    for candidates in (on_mentioned_day, at_mentioned_time, named):
+        if len(candidates) == 1:
+            return candidates[0]
+    return None
 
 
 def _time_in(message: str) -> str | None:
@@ -518,17 +632,24 @@ async def propose_change(client: httpx.AsyncClient, message: str, history: list[
         response = await client.post(f"{OLLAMA_URL}/api/chat", json=payload)
         response.raise_for_status()
         found = json.loads(response.json()['message']['content'])
-        entry = int(found['entry'])
-        # A single entry needs no guessing; otherwise the number must be on the list
-        if len(events) == 1:
-            entry = 1
-        if not 1 <= entry <= len(events):
-            return None
-        event = events[entry - 1]
+        # The entry the message names (code), else the model's pick (it can follow 'move it')
+        event = pick_entry(message, events, today)
+        if event is None:
+            entry = int(found['entry'])
+            if not 1 <= entry <= len(events):
+                return None
+            event = events[entry - 1]
         new_date = None
         if action == 'move':
+            # Written dates other than the entry's current one, then relative words, then the model
+            written = [d for d in dates_in(message, today) if d != event['event_date']]
             offset = next((n for pattern, n in RELATIVE_DAYS if pattern.search(message.lower())), None)
-            new_date = today + timedelta(offset) if offset is not None else date.fromisoformat(found['date'])
+            if written:
+                new_date = written[-1]
+            elif offset is not None:
+                new_date = today + timedelta(offset)
+            else:
+                new_date = date.fromisoformat(found['date'])
             if new_date == event['event_date']:
                 return None
     except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
@@ -561,34 +682,72 @@ async def warm_up_model() -> None:
 
 # --- Route ----------------------------------------------------------------------
 
+async def _change_reply(client: httpx.AsyncClient, message: str, history: list[ChatMessage],
+                        today: date, user_id: int, language: str) -> dict | None:
+    """
+    The reply to a move or delete request: a suggestion, a question, or 'no entries'.
+    None when the message turns out not to be about an entry ('muuta budjettitavoitetta').
+    """
+    events = await assistant_context.load_calendar_events(user_id, today)
+    if not events:
+        return {'response': NO_EVENTS_REPLIES[language]}
+    if not about_an_entry(message, events, today):
+        return None
+    named = [e for e in events if _word_stems(re.sub(r'\d', ' ', e['title'])) & _word_stems(message)]
+    if len(named) > 1 and pick_entry(message, events, today) is None:
+        # Two lunches and no day given: ask instead of letting the model guess
+        options = ', '.join(f"{e['title']} ({e['event_date'].day}.{e['event_date'].month}.)" for e in named[:4])
+        example = f"{named[0]['event_date'].day}.{named[0]['event_date'].month}."
+        return {'response': WHICH_ENTRY_REPLIES[language].format(options=options, example=example)}
+    change = await propose_change(client, message, history, today, events)
+    if change is None:
+        return {'response': UNCLEAR_CHANGE_REPLIES[language]}
+
+    def shown(iso: str) -> str:
+        return date.fromisoformat(iso).strftime('%d.%m.%Y')
+
+    replies = MOVE_REPLIES if change['action'] == 'move' else DELETE_REPLIES
+    text = replies[language].format(title=change['title'], old=shown(change['event_date']),
+                                    new=shown(change['new_date']) if change['new_date'] else '')
+    return {'response': text, 'proposed_change': change}
+
+
 @router.post("/chat")
 async def chat(data: AIChatRequest, user_id: int = Depends(limit_ai)):
+    today = data.today or date.today()
+    language = detect_language(data.message, data.history, data.ui_language or 'en')
+    last_user = next((m.content for m in reversed(data.history) if m.role == 'user'), '')
+    last_answer = next((m.content for m in reversed(data.history) if m.role == 'assistant'), '')
+    text = data.message.lower()
+
+    # 'tee se' / 'kyllä' after a suggestion: only the button saves it
+    if last_answer.startswith(SUGGESTION_STARTS) and CONFIRM_WORDS.search(text) and len(text.split()) <= 6:
+        return {'response': CONFIRM_HINTS[language]}
+
     async with httpx.AsyncClient(timeout=OLLAMA_TIMEOUT) as client:
+        # 'tuo lounas' answering 'which entry do you mean?': the two messages together are the request
+        asked = [r[:40] for r in UNCLEAR_CHANGE_REPLIES.values()] + [r.split('{')[0] for r in WHICH_ENTRY_REPLIES.values()]
+        if any(last_answer.startswith(prefix) for prefix in asked) \
+                and not QUESTION_START.search(text):
+            reply = await _change_reply(client, f"{last_user} {data.message}", data.history, today, user_id, language)
+            if reply:
+                return reply
+
         verdict = await classify(client, data.message, data.history)
-        if verdict and verdict['topic'] == 'add_event' and is_add_request(data.message):
-            language = detect_language(data.message, data.history)
-            event = await propose_event(client, data.message, data.today or date.today())
+        topic = verdict['topic'] if verdict else None
+        if topic not in BLOCKED and topic != 'wellbeing' and is_change_request(data.message, topic, today):
+            reply = await _change_reply(client, data.message, data.history, today, user_id, language)
+            if reply:
+                return reply
+        if topic == 'add_event' and is_add_request(data.message):
+            event = await propose_event(client, data.message, today)
             if event is None:
                 return {'response': UNCLEAR_REPLIES[language]}
             shown = date.fromisoformat(event['event_date']).strftime('%d.%m.%Y')
             return {'response': PROPOSAL_REPLIES[language].format(title=event['title'], date=shown),
                     'proposed_event': event}
-        if verdict and verdict['topic'] == 'change_event' and is_change_request(data.message):
-            language = detect_language(data.message, data.history)
-            today = data.today or date.today()
-            events = await assistant_context.load_calendar_events(user_id, today)
-            if not events:
-                return {'response': NO_EVENTS_REPLIES[language]}
-            change = await propose_change(client, data.message, data.history, today, events)
-            if change is None:
-                return {'response': UNCLEAR_CHANGE_REPLIES[language]}
-            shown = lambda iso: date.fromisoformat(iso).strftime('%d.%m.%Y')  # noqa: E731
-            replies = MOVE_REPLIES if change['action'] == 'move' else DELETE_REPLIES
-            text = replies[language].format(title=change['title'], old=shown(change['event_date']),
-                                            new=shown(change['new_date']) if change['new_date'] else '')
-            return {'response': text, 'proposed_change': change}
     if verdict and verdict['topic'] in BLOCKED:
-        return {'response': REFUSALS[detect_language(data.message, data.history)][verdict['topic']]}
+        return {'response': REFUSALS[detect_language(data.message, data.history, data.ui_language or 'en')][verdict['topic']]}
 
     ctx = await assistant_context.load_student_context(user_id, date.today())
     payload = {
@@ -610,4 +769,9 @@ async def chat(data: AIChatRequest, user_id: int = Depends(limit_ai)):
     except httpx.HTTPError as e:
         logger.error("Ollama request failed: %s", type(e).__name__)
         raise HTTPException(status_code=502, detail="AI service unavailable")
-    return {'response': response.json().get('message', {}).get('content', '')}
+    answer = response.json().get('message', {}).get('content', '')
+    # The model sometimes claims it added or moved an entry. It never does: say so honestly.
+    if FALSE_CLAIM.search(answer.lower()):
+        logger.info("Replaced an answer that claimed a calendar change")
+        return {'response': HONEST_REPLIES[detect_language(data.message, data.history, data.ui_language or 'en')]}
+    return {'response': answer}

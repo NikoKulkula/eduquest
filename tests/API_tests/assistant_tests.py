@@ -374,7 +374,7 @@ def test_move_to_a_named_date_uses_the_models_date(changing):
 ])
 def test_unclear_change_asks_instead_of_guessing(changing, picked):
     changing.picked = picked
-    body = ask('move the exam')
+    body = ask('move it')                       # names no entry: the model's pick decides
     assert 'proposed_change' not in body
     assert 'not sure which entry' in body['response']
 
@@ -391,3 +391,141 @@ def test_questions_about_changing_are_not_change_requests(changing, message):
     changing.picked = {'entry': 1, 'date': '2026-12-01'}
     body = ask(message)
     assert 'proposed_change' not in body and body['response'] == 'Model answer'
+
+
+
+class TopicChangeOllama(ChangeOllama):
+    """Classifier answers with ChangeOllama.topic, entry pick with ChangeOllama.picked."""
+    topic = 'change_event'
+
+    async def post(self, url, json):
+        if 'format' in json and 'topic' in json['format']['properties']:
+            GuardedOllama.calls.append(json)
+            return httpx.Response(200, json={'message': {'content': __import__('json').dumps({'topic': TopicChangeOllama.topic})}},
+                                  request=httpx.Request('POST', url))
+        return await super().post(url, json)
+
+
+TWO_LUNCHES = [
+    {'id': 1, 'title': 'Lounas 13:15', 'event_date': date(2026, 11, 30), 'event_type': 'other'},
+    {'id': 2, 'title': 'Lounas 12:00', 'event_date': date(2026, 12, 1), 'event_type': 'other'},
+]
+
+
+@pytest.fixture
+def two_lunches(monkeypatch, changing):
+    monkeypatch.setattr(assistant.httpx, 'AsyncClient', TopicChangeOllama)
+    changing.events = TWO_LUNCHES
+    changing.picked = {'entry': 1, 'date': '2026-12-24'}     # a wrong pick and date from the model
+    return TopicChangeOllama
+
+
+@pytest.mark.parametrize('topic', ['change_event', 'add_event', 'in_scope'])
+def test_written_dates_pick_the_entry_and_the_new_day(two_lunches, topic):
+    two_lunches.topic = topic
+    change = ask('Muuta 1.12 lounas 2.12')['proposed_change']
+    assert (change['event_id'], change['event_date'], change['new_date']) == (2, '2026-12-01', '2026-12-02')
+
+
+@pytest.mark.parametrize('topic', ['change_event', 'add_event'])
+def test_a_correction_without_a_verb_is_a_change(two_lunches, topic):
+    two_lunches.topic = topic       # the model's pick is the wrong lunch: 'klo 12' decides
+    change = ask('se lounas on oikeasti 2.12.2026 klo 12')['proposed_change']
+    assert (change['action'], change['event_id'], change['new_date']) == ('move', 2, '2026-12-02')
+
+
+@pytest.mark.parametrize('topic', ['in_scope', 'change_event'])   # even when the classifier says change
+def test_change_words_about_other_things_stay_with_the_model(two_lunches, topic):
+    two_lunches.topic = topic
+    body = ask('Muuta budjettitavoitettani pienemmäksi')
+    assert 'proposed_change' not in body and body['response'] == 'Model answer'
+
+
+@pytest.mark.parametrize('answer', [
+    'Selvä juttu, lounas on nyt merkitty kalenteriin 2.12.2026 klo 12:00.',
+    'Oho, kiitos! Lisäsin lounastapahtuman kalenteriin 2.12.2026.',
+    "Done! I've moved your lunch to Friday.",
+    'Määrittelen budjettitavoitteesi pienemmäksi. Päivittäinen tavoitteesi on nyt 50 euroa.',
+    'Tee se -painikkeen painaminen ei ole minulle mahdollista, mutta olen lisännyt lounastapahtuman kalenteriin 03.12.2026 klo 12:00.',
+    'Olen pahoillani, ymmärrän nyt. Siirretään Lounas 12:00 päivältä 03.12.2026.',
+])
+def test_false_claims_of_a_change_are_replaced(monkeypatch, guarded, answer):
+    class Claiming(GuardedOllama):
+        async def post(self, url, json):
+            if 'format' in json:
+                return await super().post(url, json)
+            return httpx.Response(200, json={'message': {'content': answer}}, request=httpx.Request('POST', url))
+    guarded.verdict = {'topic': 'in_scope'}
+    monkeypatch.setattr(assistant.httpx, 'AsyncClient', Claiming)
+    body = client.post('/ai/chat', json={'message': 'kiitos, hyvä'}, headers=auth()).json()
+    assert 'ei' in body['response'] and 'muutettu' in body['response'] or "can't change" in body['response']
+    assert 'merkitty kalenteriin 2.12' not in body['response']
+
+
+def test_dates_in():
+    today = date(2026, 12, 1)
+    assert assistant.dates_in('Muuta 1.12 lounas 2.12.', today) == [date(2026, 12, 1), date(2026, 12, 2)]
+    assert assistant.dates_in('lounas klo 9.30', today) == []
+    assert assistant.dates_in('tentti 15.1.', today) == [date(2027, 1, 15)]     # next January
+    assert assistant.dates_in('31.2.', today) == []
+
+
+
+def test_facts_mark_today_and_tomorrow():
+    ctx = {**CONTEXT, 'events': [{'title': 'Lounas 12:00', 'event_date': TODAY, 'event_type': 'other'},
+                                 {'title': 'Database exam', 'event_date': date(2026, 11, 28), 'event_type': 'exam'},
+                                 {'title': 'Essay', 'event_date': date(2026, 12, 3), 'event_type': 'assignment'}]}
+    facts = assistant._format_facts(ctx)
+    assert 'Friday (TODAY): Lounas 12:00' in facts
+    assert 'Saturday (TOMORROW): Database exam' in facts
+    assert 'Thursday: Essay' in facts
+
+
+
+def test_ui_language_decides_when_the_message_does_not():
+    assert assistant.detect_language('Muuta 1.12 lounas 2.12') == 'fi'          # 'muuta' is Finnish
+    assert assistant.detect_language('ok 2.12', fallback='fi') == 'fi'
+    assert assistant.detect_language('ok 2.12') == 'en'
+
+
+
+def chat_with(history, message):
+    return client.post('/ai/chat', json={'message': message, 'history': history, 'today': '2026-12-01', 'ui_language': 'fi'},
+                       headers=auth()).json()
+
+
+def test_yes_after_a_suggestion_points_to_the_button(guarded):
+    history = [{'role': 'user', 'content': 'siirrä lounas 3.12'},
+               {'role': 'assistant', 'content': 'Ehdotus: siirretään **Lounas 12:00** päivältä 02.12.2026 päivälle 03.12.2026.'}]
+    body = chat_with(history, 'Kiitos tee se')
+    assert 'napilla' in body['response'] and 'proposed_change' not in body
+    assert guarded.calls == []                       # the model never gets to answer
+
+
+def test_answer_to_which_entry_continues_the_request(two_lunches):
+    two_lunches.topic = 'in_scope'                   # 'tuo lounas' alone looks like small talk
+    history = [{'role': 'user', 'content': 'siirrä lounas 3.12'},
+               {'role': 'assistant', 'content': assistant.UNCLEAR_CHANGE_REPLIES['fi']}]
+    change = chat_with(history, 'Tuo 1.12 lounas')['proposed_change']
+    assert (change['event_id'], change['new_date']) == (2, '2026-12-03')
+
+
+def test_normal_tips_are_not_mistaken_for_claims():
+    for answer in ['Ehdotus: aloita projekti ajoissa.', 'Kannattaa varata aikaa tentille.', 'I suggest adding a study block.']:
+        assert not assistant.FALSE_CLAIM.search(answer.lower())
+
+
+
+def test_two_matching_entries_are_listed_and_the_answer_continues(two_lunches):
+    two_lunches.topic = 'change_event'
+    first = chat_with([], 'siirrä lounas 3.12')
+    assert 'proposed_change' not in first
+    assert 'Lounas 13:15 (30.11.)' in first['response'] and 'Lounas 12:00 (1.12.)' in first['response']
+    history = [{'role': 'user', 'content': 'siirrä lounas 3.12'}, {'role': 'assistant', 'content': first['response']}]
+    two_lunches.topic = 'in_scope'
+    change = chat_with(history, '1.12')['proposed_change']
+    assert (change['event_id'], change['event_date'], change['new_date']) == (2, '2026-12-01', '2026-12-03')
+
+
+def test_describing_an_unconfirmed_change_as_done_is_caught():
+    assert assistant.FALSE_CLAIM.search('kalenterissa on nyt merkintä: **lounas 12:00** päivältä 03.12.2026.')

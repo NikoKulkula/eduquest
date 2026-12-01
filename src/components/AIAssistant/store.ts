@@ -7,7 +7,7 @@ import { isAxiosError } from 'axios';
 import api from '../../services/api';
 import { AIState, Message, Proposal } from './types';
 import { CompletedCourse } from '../../hooks/useCompletedCourses';
-import { translate } from '../../i18n';
+import { translate, useLanguageStore } from '../../i18n';
 import { translateServerMessage } from '../../i18n/apiErrors';
 
 // The text comes from the translations when shown (MessageComponent), so it follows the UI language
@@ -48,8 +48,14 @@ export const useAIStore = create<AIState>()(persist((set, get) => ({
       // Only the real conversation goes along as history: no greeting, no error messages.
       const history = state.messages
         .filter((m) => !m.localOnly)
-        .map(({ role, content }) => ({ role, content }));
-      const response = await api.post('/ai/chat', { message: content, history, today: toDateKey(new Date()) });
+        .map(({ role, content, proposal }) => ({
+          role,
+          // Tell the model whether a suggestion was carried out: it took suggestions as done
+          content: proposal
+            ? `${content}\n(${proposal.status === 'saved' ? 'The student confirmed this suggestion, so it is saved.' : 'Not confirmed: nothing was changed.'})`
+            : content,
+        }));
+      const response = await api.post('/ai/chat', { message: content, history, today: toDateKey(new Date()), ui_language: useLanguageStore.getState().lang });
 
       const assistantMessage: Message = {
         role: 'assistant',
