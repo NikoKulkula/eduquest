@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'url';
@@ -15,5 +16,12 @@ export default defineConfig({
   },
   optimizeDeps: {
     include: ['react', 'react-dom']
-  }
+  },
+  // Frontend unit tests (npm test): jsdom stands in for the browser
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/test/storage.ts', './src/test/setup.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
+    restoreMocks: true,
+  },
 });

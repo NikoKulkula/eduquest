@@ -76,7 +76,11 @@ A photo of a receipt is turned into an editable draft in about one second on a r
 
 ### Testing
 
-The backend has 200 test functions (308 test cases) covering the API, authorisation, validation, rate limits, safe error messages, course reviews and their moderation, the Opintopolku and mooc.fi course lists, their caching and request limits, graduation progress, the curriculum page import, the database migration runner, the AI assistant's topic check and calendar suggestions, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
+The backend has 203 test functions (314 test cases) covering the API, authorisation, validation, rate limits, safe error messages, course reviews and their moderation, the Opintopolku and mooc.fi course lists, their caching and request limits, graduation progress, the curriculum page import, the database migration runner, the AI assistant's topic check and calendar suggestions, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker.
+
+The frontend has 35 unit tests (Vitest and React Testing Library) covering the assistant's add, move and delete confirmations, translations and number formats, API error messages in Finnish, the date, credit and money helpers, the graduation progress panel and the curriculum import.
+
+GitHub Actions runs both test suites, ESLint and the production build on every pull request and every push to main.
 
 ### AI assistant evaluation
 
@@ -108,7 +112,7 @@ The Ollama container is only reachable inside the Docker network, and the browse
 | Data | PostgreSQL 13 |
 | AI and OCR | Ollama (Gemma 3 4B), Tesseract, Pillow |
 | Infrastructure | Docker, Docker Compose, nginx, GitHub Actions |
-| Testing | pytest, ESLint, TypeScript compiler |
+| Testing | pytest, Vitest, React Testing Library, ESLint, TypeScript compiler |
 
 ## Getting started
 
@@ -185,6 +189,7 @@ Frontend checks:
 ```bash
 npm ci
 npm run lint
+npm test          # Vitest; npm run test:watch reruns on changes
 npm run build
 ```
 
