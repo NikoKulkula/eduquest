@@ -3,6 +3,7 @@ import { Event } from './types';
 import { Calendar, FileText, CheckCircle2, Circle, Trash2 } from 'lucide-react';
 import { useCalendar } from './CalendarContext';
 import { EVENT_TYPE_LABELS, getEventColor } from './utils/eventUtils';
+import { useT } from '../../i18n';
 
 interface EventDetailsProps {
   event: Event;
@@ -13,6 +14,7 @@ interface EventDetailsProps {
 const EventDetails: React.FC<EventDetailsProps> = ({ event, onClose }) => {
   const { toggleEventCompletion, deleteEvent } = useCalendar();
   const [busy, setBusy] = useState(false);
+  const { t, locale } = useT();
 
   const handleToggle = async () => {
     setBusy(true);
@@ -26,7 +28,7 @@ const EventDetails: React.FC<EventDetailsProps> = ({ event, onClose }) => {
   };
 
   const handleDelete = async () => {
-    if (!window.confirm(`Delete "${event.name}"?`)) return;
+    if (!window.confirm(t('calendar.confirmDelete', { name: event.name }))) return;
     setBusy(true);
     try {
       await deleteEvent(event.id);
@@ -41,11 +43,11 @@ const EventDetails: React.FC<EventDetailsProps> = ({ event, onClose }) => {
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="chip bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
           <span className={`h-2 w-2 rounded-full ${getEventColor(event.type)}`} />
-          {EVENT_TYPE_LABELS[event.type]}
+          {t(EVENT_TYPE_LABELS[event.type])}
         </span>
         <span className="chip bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
           <Calendar className="h-3.5 w-3.5" />
-          {event.date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}
+          {event.date.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}
         </span>
       </div>
 
@@ -55,13 +57,13 @@ const EventDetails: React.FC<EventDetailsProps> = ({ event, onClose }) => {
           <p className="flex-1 whitespace-pre-wrap">{event.description}</p>
         </div>
       ) : (
-        <p className="text-sm text-gray-500 dark:text-gray-400">No description.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">{t('calendar.noDescription')}</p>
       )}
 
       <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
         <button onClick={handleDelete} disabled={busy} className="btn btn-danger">
           <Trash2 className="h-4 w-4" />
-          Delete
+          {t('common.delete')}
         </button>
         <button
           onClick={handleToggle}
@@ -71,7 +73,7 @@ const EventDetails: React.FC<EventDetailsProps> = ({ event, onClose }) => {
             : 'btn btn-primary'}
         >
           {event.completed ? <CheckCircle2 className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
-          {event.completed ? 'Completed' : 'Mark as complete'}
+          {event.completed ? t('calendar.completed') : t('calendar.markComplete')}
         </button>
       </div>
     </div>

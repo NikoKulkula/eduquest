@@ -1,0 +1,43 @@
+import type { Messages } from './types';
+
+export const en = {
+  'nav.home': 'Home',
+  'nav.calendar': 'Calendar',
+  'nav.curriculum': 'Curriculum',
+  'nav.reviews': 'Reviews',
+  'nav.character': 'Character',
+  'nav.assistant': 'Assistant',
+  'nav.budget': 'Budget',
+  'nav.logoLabel': 'EduQuest home',
+  'nav.signIn': 'Sign in',
+  'nav.openMenu': 'Open menu',
+  'nav.closeMenu': 'Close menu',
+  'nav.settings': 'Settings',
+  'nav.accountAndSettings': 'Account and settings',
+  'nav.darkMode': 'Dark mode',
+  'nav.toggleTheme': 'Toggle theme',
+  'nav.language': 'Language',
+  'nav.profile': 'Profile',
+  'nav.logOut': 'Log out',
+} as const;
+
+export const fi: Messages<typeof en> = {
+  'nav.home': 'Etusivu',
+  'nav.calendar': 'Kalenteri',
+  'nav.curriculum': 'Opinnot',
+  'nav.reviews': 'Arviot',
+  'nav.character': 'Hahmo',
+  'nav.assistant': 'Avustaja',
+  'nav.budget': 'Budjetti',
+  'nav.logoLabel': 'EduQuest-etusivu',
+  'nav.signIn': 'Kirjaudu',
+  'nav.openMenu': 'Avaa valikko',
+  'nav.closeMenu': 'Sulje valikko',
+  'nav.settings': 'Asetukset',
+  'nav.accountAndSettings': 'Tili ja asetukset',
+  'nav.darkMode': 'Tumma tila',
+  'nav.toggleTheme': 'Vaihda teemaa',
+  'nav.language': 'Kieli',
+  'nav.profile': 'Profiili',
+  'nav.logOut': 'Kirjaudu ulos',
+};

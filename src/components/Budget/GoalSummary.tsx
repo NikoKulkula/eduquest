@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatMoney } from '../../services/budgetApi';
+import { useT } from '../../i18n';
 
 interface GoalSummaryProps {
   goal: number;
@@ -23,6 +24,7 @@ const Bar: React.FC<{ value: number; max: number; over?: boolean }> = ({ value, 
 const GoalSummary: React.FC<GoalSummaryProps> = ({
   goal, days, daysWithinGoal, spent, monthSpent, monthDaysElapsed,
 }) => {
+  const { t, tn } = useT();
   const budget = goal * days;
   // Month to date: on the 1st it equals that day's spending, then evens out as the month goes on
   const average = monthSpent / Math.max(1, monthDaysElapsed);
@@ -38,15 +40,15 @@ const GoalSummary: React.FC<GoalSummaryProps> = ({
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
       <div className={tile}>
-        <p className={label}>Average per day this month</p>
+        <p className={label}>{t('budget.summary.average')}</p>
         <p className={`${big} ${average > goal ? bad : good}`}>{formatMoney(average)}</p>
         <p className={label}>
-          goal {formatMoney(goal)} · {monthDaysElapsed} {monthDaysElapsed === 1 ? 'day' : 'days'} so far
+          {t('budget.summary.goalSoFar', { goal: formatMoney(goal), days: tn('common.days', monthDaysElapsed) })}
         </p>
       </div>
 
       <div className={tile}>
-        <p className={label}>Days within goal</p>
+        <p className={label}>{t('budget.summary.daysWithin')}</p>
         <p className={`${big} text-gray-900 dark:text-gray-100`}>
           {daysWithinGoal} <span className="text-sm font-normal text-gray-500 dark:text-gray-400">/ {days}</span>
         </p>
@@ -54,15 +56,15 @@ const GoalSummary: React.FC<GoalSummaryProps> = ({
       </div>
 
       <div className={tile}>
-        <p className={label}>{days}-day budget</p>
+        <p className={label}>{t('budget.summary.periodBudget', { n: days })}</p>
         <p className={`${big} text-gray-900 dark:text-gray-100`}>
-          {formatMoney(spent)} <span className="text-sm font-normal text-gray-500 dark:text-gray-400">of {formatMoney(budget)}</span>
+          {formatMoney(spent)} <span className="text-sm font-normal text-gray-500 dark:text-gray-400">{t('budget.summary.of', { amount: formatMoney(budget) })}</span>
         </p>
         <Bar value={spent} max={budget} over={overBudget} />
         <p className={`${label} mt-1`}>
           {overBudget
-            ? <span className={bad}>{formatMoney(-left)} over budget</span>
-            : <span className={good}>{formatMoney(left)} left</span>}
+            ? <span className={bad}>{t('budget.summary.over', { amount: formatMoney(-left) })}</span>
+            : <span className={good}>{t('budget.summary.left', { amount: formatMoney(left) })}</span>}
         </p>
       </div>
     </div>

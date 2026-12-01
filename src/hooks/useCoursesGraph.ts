@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Node, Edge } from 'reactflow';
 import { Course } from '../types/course';
 import { CompletedCourse } from './useCompletedCourses';
+import { Translator, useT } from '../i18n';
 
 // Both views: one column per period or semester, a header on top, course cards
 // stacked under it. No lines between courses: there is no prerequisite data to draw.
@@ -10,8 +11,8 @@ const ROW_SPACING = 185;
 const HEADER_HEIGHT = 90;   // space under the column header
 
 /** "Period 3", "Periods 14–23" or "Periods 1, 3": consecutive runs become ranges. */
-const formatPeriods = (periods: number[]): string => {
-  if (!periods?.length) return 'No period';
+const formatPeriods = (periods: number[], t: Translator['t']): string => {
+  if (!periods?.length) return t('curriculum.noPeriod');
   const sorted = [...new Set(periods)].sort((a, b) => a - b);
   const parts: string[] = [];
   for (let i = 0; i < sorted.length; i++) {
@@ -20,7 +21,7 @@ const formatPeriods = (periods: number[]): string => {
     parts.push(j > i ? `${sorted[i]}–${sorted[j]}` : `${sorted[i]}`);
     i = j;
   }
-  return `${sorted.length === 1 ? 'Period' : 'Periods'} ${parts.join(', ')}`;
+  return t(sorted.length === 1 ? 'curriculum.periodOne' : 'curriculum.periodMany', { list: parts.join(', ') });
 };
 
 // Helper functions remain the same
@@ -50,6 +51,7 @@ export const useCoursesGraph = ({
   selectedPeriod,
   selectedDifficulty,
 }: UseCoursesGraphProps) => {
+  const { t } = useT();
   return useMemo(() => {
     const nodes: Node[] = [];
     const edges: Edge[] = [];
@@ -96,7 +98,7 @@ export const useCoursesGraph = ({
         id: `period-${period}`,
         type: 'term',
         position: { x: column * COLUMN_SPACING, y: 0 },
-        data: { label: `Period ${period}`, credits, count: periodCourses.length },
+        data: { label: t('curriculum.periodLabel', { n: period }), credits, count: periodCourses.length },
         draggable: false,
         selectable: false,
       });
@@ -109,7 +111,7 @@ export const useCoursesGraph = ({
           data: {
             label: course.name,
             credits: parseInt(course.ects),
-            duration: formatPeriods(course.periods),
+            duration: formatPeriods(course.periods, t),
             difficulty: getDifficulty(course.ects),
             href: course.href,
             isCompleted: isCourseCompleted(course, completedCourses),
@@ -120,7 +122,7 @@ export const useCoursesGraph = ({
     });
 
     return { nodes, edges };
-  }, [courses, completedCourses, selectedPeriod, selectedDifficulty]);
+  }, [courses, completedCourses, selectedPeriod, selectedDifficulty, t]);
 };
 
 // --- Fallback: a class without a course plan --------------------------------
@@ -128,20 +130,21 @@ export const useCoursesGraph = ({
 
 
 /** Finnish academic terms: autumn = Aug-Dec, spring = Jan-Jul. Sort key and label. */
-const termOf = (isoDate: string): { key: number; label: string } | null => {
+const termOf = (isoDate: string, t: Translator['t']): { key: number; label: string } | null => {
   const [y, m] = isoDate.split('-').map(Number);
   if (!y || !m) return null;
   const autumn = m >= 8;
-  return { key: y * 2 + (autumn ? 1 : 0), label: `${autumn ? 'Autumn' : 'Spring'} ${y}` };
+  return { key: y * 2 + (autumn ? 1 : 0), label: t(autumn ? 'curriculum.autumn' : 'curriculum.spring', { year: String(y) }) };
 };
 
 export const useCompletedCoursesGraph = (completedCourses: CompletedCourse[]) => {
+  const { t, formatDate } = useT();
   return useMemo(() => {
     const nodes: Node[] = [];
     const terms = new Map<number, { label: string; courses: CompletedCourse[] }>();
 
     completedCourses.forEach((course) => {
-      const term = termOf(course.completion_date) ?? { key: Number.MAX_SAFE_INTEGER, label: 'No date' };
+      const term = termOf(course.completion_date, t) ?? { key: Number.MAX_SAFE_INTEGER, label: t('curriculum.noDate') };
       if (!terms.has(term.key)) terms.set(term.key, { label: term.label, courses: [] });
       terms.get(term.key)!.courses.push(course);
     });
@@ -162,7 +165,6 @@ export const useCompletedCoursesGraph = (completedCourses: CompletedCourse[]) =>
         [...term.courses]
           .sort((a, b) => a.completion_date.localeCompare(b.completion_date) || a.course_name.localeCompare(b.course_name))
           .forEach((course, row) => {
-            const [y, m, d] = course.completion_date.split('-');
             nodes.push({
               id: `done-${key}-${row}`,
               type: 'course',
@@ -170,7 +172,7 @@ export const useCompletedCoursesGraph = (completedCourses: CompletedCourse[]) =>
               data: {
                 label: course.course_name,
                 credits: course.credits,
-                duration: d ? `Completed ${d}/${m}/${y}` : 'Completed',
+                duration: course.completion_date ? t('curriculum.completedOn', { date: formatDate(course.completion_date) }) : t('curriculum.completed'),
                 difficulty: getDifficulty(String(course.credits)),
                 href: '',
                 isCompleted: true,
@@ -181,5 +183,5 @@ export const useCompletedCoursesGraph = (completedCourses: CompletedCourse[]) =>
       });
 
     return { nodes, edges: [] as Edge[], termCount: terms.size };
-  }, [completedCourses]);
+  }, [completedCourses, t, formatDate]);
 };

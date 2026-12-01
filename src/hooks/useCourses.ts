@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Course } from '../types/course';
 import { courses as coursesApi } from '../services/api';
+import { translate } from '../i18n';
 
 export const useCourses = (classId?: string) => {
   const [courses, setCourses] = useState<Course[]>([]);
@@ -18,7 +19,7 @@ export const useCourses = (classId?: string) => {
         setCourses(data);
       } catch (err) {
         console.error('Error fetching courses:', err);
-        setError('Failed to load courses. Please try again later.');
+        setError(translate('curriculum.loadFailed'));
       } finally {
         setLoading(false);
       }

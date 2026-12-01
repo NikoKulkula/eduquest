@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect } fr
 import { Event, NewEvent, CalendarContextType } from './types';
 import { isSameDay } from './utils/dateUtils';
 import { calendarApi } from '../../services/calendarApi';
+import { MessageKey, translate } from '../../i18n';
 
 const CalendarContext = createContext<CalendarContextType | undefined>(undefined);
 
@@ -16,7 +17,7 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       calendarApi
         .list()
         .then(setEvents)
-        .catch(() => setError('Could not load your events.'))
+        .catch(() => setError(translate('calendar.loadFailed')))
         .finally(() => setLoading(false));
     load();
     window.addEventListener('calendar-changed', load);
@@ -24,30 +25,31 @@ export const CalendarProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   // Each change is saved first and only then shown, so the UI never shows unsaved data
-  const run = useCallback(async (action: () => Promise<void>, failMessage: string) => {
+  const run = useCallback(async (action: () => Promise<void>, failKey: MessageKey) => {
     setError(null);
     try {
       await action();
     } catch {
-      setError(failMessage);
-      throw new Error(failMessage);
+      const message = translate(failKey);
+      setError(message);
+      throw new Error(message);
     }
   }, []);
 
   const addEvent = useCallback((newEvent: NewEvent) => run(async () => {
     const saved = await calendarApi.create(newEvent);
     setEvents(prev => [...prev, saved]);
-  }, 'Could not save the event.'), [run]);
+  }, 'calendar.saveFailed'), [run]);
 
   const deleteEvent = useCallback((id: string) => run(async () => {
     await calendarApi.remove(id);
     setEvents(prev => prev.filter(event => event.id !== id));
-  }, 'Could not delete the event.'), [run]);
+  }, 'calendar.deleteFailed'), [run]);
 
   const editEvent = useCallback((id: string, updatedEvent: Event) => run(async () => {
     const saved = await calendarApi.update({ ...updatedEvent, id });
     setEvents(prev => prev.map(event => event.id === id ? saved : event));
-  }, 'Could not update the event.'), [run]);
+  }, 'calendar.updateFailed'), [run]);
 
   const toggleEventCompletion = useCallback((id: string) => {
     const event = events.find(e => e.id === id);

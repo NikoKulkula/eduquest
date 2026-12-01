@@ -1,6 +1,7 @@
 import React from 'react';
 import { Event } from './types';
 import { getEventColor } from './utils/eventUtils';
+import { useT } from '../../i18n';
 
 interface CalendarTileProps {
   date: Date;
@@ -11,6 +12,7 @@ interface CalendarTileProps {
 }
 
 const CalendarTile: React.FC<CalendarTileProps> = ({ date, events, isSelected, isCurrentMonth = true, onClick }) => {
+  const { tn, locale } = useT();
   const isToday = new Date().toDateString() === date.toDateString();
   const hasEvents = events.length > 0;
 
@@ -23,7 +25,7 @@ const CalendarTile: React.FC<CalendarTileProps> = ({ date, events, isSelected, i
       type="button"
       onClick={onClick}
       aria-pressed={isSelected}
-      aria-label={`${date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}${hasEvents ? `, ${events.length} ${events.length === 1 ? 'event' : 'events'}` : ''}`}
+      aria-label={`${date.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}${hasEvents ? `, ${tn('calendar.events', events.length)}` : ''}`}
       className={`relative flex aspect-square flex-col items-start rounded-xl border p-1.5 text-left transition-colors sm:p-2 ${tone} ${isCurrentMonth ? '' : 'opacity-40'}`}
     >
       <span

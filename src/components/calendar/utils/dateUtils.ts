@@ -33,9 +33,10 @@ export const isSameDay = (date1: Date, date2: Date): boolean => {
     return days;
   };
   
-  export const formatMonthYear = (date: Date): string => {
-    // Fixed to English like the rest of the UI (the browser default gave 'marraskuu')
-    return date.toLocaleString('en-GB', { month: 'long', year: 'numeric' });
+  /** 'November 2026' / 'marraskuu 2026' in the UI language (locale from useT()) */
+  export const formatMonthYear = (date: Date, locale: string): string => {
+    const text = date.toLocaleString(locale, { month: 'long', year: 'numeric' });
+    return text.charAt(0).toUpperCase() + text.slice(1);
   };
 /**
  * 'YYYY-MM-DD' in the user's local time zone.

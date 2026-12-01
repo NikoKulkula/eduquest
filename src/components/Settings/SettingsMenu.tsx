@@ -4,6 +4,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../store/authStore';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { LANGUAGES, useT } from '../../i18n';
 
 const initials = (name?: string) =>
   (name ?? '')
@@ -19,6 +20,7 @@ const SettingsMenu = () => {
   const { isAuthenticated, user, logout } = useAuthStore();
   const navigate = useNavigate();
   const menuRef = useRef<HTMLDivElement>(null);
+  const { t, lang, setLang } = useT();
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -56,7 +58,7 @@ const SettingsMenu = () => {
         className={isAuthenticated
           ? 'ml-1 flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-xs font-bold text-white ring-2 ring-white transition-transform hover:scale-105 dark:ring-gray-900'
           : 'btn-icon'}
-        aria-label={isAuthenticated ? 'Account and settings' : 'Settings'}
+        aria-label={isAuthenticated ? t('nav.accountAndSettings') : t('nav.settings')}
         aria-expanded={isOpen}
         aria-haspopup="menu"
       >
@@ -88,7 +90,7 @@ const SettingsMenu = () => {
             >
               <span className="flex items-center gap-2.5">
                 {isDarkMode ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-                Dark mode
+                {t('nav.darkMode')}
               </span>
               <span
                 className={`relative h-5 w-9 rounded-full transition-colors ${isDarkMode ? 'bg-indigo-500' : 'bg-gray-300'}`}
@@ -100,11 +102,30 @@ const SettingsMenu = () => {
               </span>
             </button>
 
-            <button className={`${item} cursor-not-allowed text-gray-400 dark:text-gray-500`} disabled role="menuitem">
-              <Globe className="h-4 w-4" />
-              Language
-              <span className="chip ml-auto bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400">Soon</span>
-            </button>
+            <div className={`${item} justify-between text-gray-700 dark:text-gray-200`} role="group" aria-label={t('nav.language')}>
+              <span className="flex items-center gap-2.5">
+                <Globe className="h-4 w-4" />
+                {t('nav.language')}
+              </span>
+              <span className="flex rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
+                {LANGUAGES.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setLang(option.id)}
+                    role="menuitemradio"
+                    aria-checked={lang === option.id}
+                    lang={option.id}
+                    title={option.label}
+                    className={`rounded-md px-2 py-0.5 text-xs font-semibold uppercase transition-colors ${lang === option.id
+                      ? 'bg-white text-indigo-700 shadow-sm dark:bg-gray-700 dark:text-indigo-200'
+                      : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-100'}`}
+                  >
+                    {option.id}
+                  </button>
+                ))}
+              </span>
+            </div>
 
             {isAuthenticated && (
               <>
@@ -115,7 +136,7 @@ const SettingsMenu = () => {
                   className={`${item} text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800`}
                 >
                   <User className="h-4 w-4" />
-                  Profile
+                  {t('nav.profile')}
                 </button>
                 <button
                   onClick={handleLogout}
@@ -123,7 +144,7 @@ const SettingsMenu = () => {
                   className={`${item} text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10`}
                 >
                   <LogOut className="h-4 w-4" />
-                  Log out
+                  {t('nav.logOut')}
                 </button>
               </>
             )}

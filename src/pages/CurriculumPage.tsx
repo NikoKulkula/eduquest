@@ -1,15 +1,18 @@
 import { Brain } from 'lucide-react';
 import CurriculumVisualizer from '../components/CurriculumVisualizer';
 import PageHeader from '../components/PageHeader';
+import { useT } from '../i18n';
 
 const CurriculumPage = () => {
+  const { t } = useT();
   return (
     <div className="page">
       <PageHeader
         icon={Brain}
-        title="Curriculum map"
-        description="Your studies on one map. Completed courses are green; click a course to see what other students say about it."
+        title={t('curriculum.title')}
+        description={t('curriculum.description')}
       />
+      <h2 className="card-title mb-3">{t('curriculum.mapTitle')}</h2>
       <CurriculumVisualizer />
     </div>
   );

@@ -57,19 +57,21 @@ export const auth = {
       return response.data;
     } catch (error) {
       if (axios.isAxiosError(error) && [400, 409].includes(error.response?.status ?? 0)) {
-        throw new Error(error.response?.data.detail || 'Registration failed');
+        throw new Error(error.response?.data.detail || 'Registration failed, please try again');
       }
       if (axios.isAxiosError(error) && error.response?.status === 422) {
         // FastAPI validation error: show the first field's message
         const first = error.response.data?.detail?.[0];
         const field = first?.loc?.[first.loc.length - 1];
         const message = String(first?.msg ?? '').replace(/^Value error, /, '');
+        // Our own validators have whole-sentence messages; pydantic's built-in ones need the field name
+        if (message === 'Class ID must be 2-20 letters, digits or dashes, e.g. TTV22SAI') throw new Error(message);
         throw new Error(field ? `${field}: ${message}` : 'Check the form and try again.');
       }
       if (axios.isAxiosError(error) && error.response?.status === 429) {
         throw new Error('Too many attempts. Please wait a minute and try again.');
       }
-      throw new Error('Registration failed. Please try again.');
+      throw new Error('Registration failed, please try again');
     }
   },
   
@@ -85,10 +87,10 @@ export const auth = {
       };
     } catch (error) {
       if (axios.isAxiosError(error)) {
-        const errorMessage = error.response?.data?.detail || 'Profile update failed';
+        const errorMessage = error.response?.data?.detail || 'Could not update the profile, please try again';
         throw new Error(errorMessage);
       }
-      throw new Error('Failed to update profile. Please try again.');
+      throw new Error('Could not update the profile, please try again');
     }
   },
 };

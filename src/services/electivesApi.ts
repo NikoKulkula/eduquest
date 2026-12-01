@@ -1,4 +1,5 @@
 import api from './api';
+import type { MessageKey, Translator } from '../i18n';
 import { CourseSummary } from './reviewsApi';
 
 export type Method = 'online' | 'distance' | 'independent';
@@ -76,36 +77,24 @@ export const electivesApi = {
   },
 };
 
-/** Fields of education (Opintopolku level 1). The first three are shown up front. */
-export const FIELDS: { code: string; label: string }[] = [
-  { code: '06', label: 'ICT' },
-  { code: '07', label: 'Engineering' },
-  { code: '05', label: 'Natural sciences' },
-  { code: '04', label: 'Business & law' },
-  { code: '03', label: 'Social sciences' },
-  { code: '02', label: 'Humanities & arts' },
-  { code: '01', label: 'Education' },
-  { code: '09', label: 'Health & welfare' },
-  { code: '10', label: 'Services' },
-  { code: '08', label: 'Agriculture & forestry' },
-  { code: '00', label: 'General education' },
-  { code: '99', label: 'Other' },
-];
+/** Fields of education (Opintopolku level 1), in display order. The first three are shown up front. */
+export const FIELD_CODES = ['06', '07', '05', '04', '03', '02', '01', '09', '10', '08', '00', '99'] as const;
+export type FieldCode = typeof FIELD_CODES[number];
+export const FIELDS: { code: FieldCode; label: MessageKey }[] = FIELD_CODES.map((code) => ({ code, label: `electives.field.${code}` }));
 export const MAIN_FIELDS = 3;
 
 export const SOURCE_LABELS: Record<Source, string> = { opintopolku: 'Opintopolku', moocfi: 'mooc.fi' };
-export const LANGUAGE_LABELS: Record<string, string> = { fi: 'Finnish', en: 'English', sv: 'Swedish' };
+export const LANGUAGE_LABELS: Record<string, MessageKey> = { fi: 'electives.lang.fi', en: 'electives.lang.en', sv: 'electives.lang.sv' };
 
-export const METHOD_LABELS: Record<Method, string> = {
-  online: 'Online',
-  distance: 'Distance',
-  independent: 'Self-paced',
+export const METHOD_LABELS: Record<Method, MessageKey> = {
+  online: 'electives.method.online',
+  distance: 'electives.method.distance',
+  independent: 'electives.method.independent',
 };
 
-export const formatCredits = (min: number | null, max: number | null) => {
-  if (min === null) return 'Credits not given';
-  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-  return max !== null && max !== min ? `${fmt(min)}–${fmt(max)} cr` : `${fmt(min)} cr`;
+export const formatCredits = (min: number | null, max: number | null, t: Translator['t']) => {
+  if (min === null) return t('electives.creditsNotGiven');
+  return max !== null && max !== min ? t('common.creditsRange', { min, max }) : t('common.credits', { n: min });
 };
 
 /** Opintopolku texts contain HTML. Parse without running it and keep only the text. */

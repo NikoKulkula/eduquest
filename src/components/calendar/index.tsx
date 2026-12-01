@@ -10,6 +10,7 @@ import EventDetails from './EventDetails';
 import EventForm from './EventForm';
 import Modal from '../Modal';
 import { EventType } from './types';
+import { useT } from '../../i18n';
 
 const Calendar = () => {
   const { events, getEventsForDate, loading, error } = useCalendar();
@@ -19,6 +20,7 @@ const Calendar = () => {
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const selectedEvent = events.find((e) => e.id === selectedEventId) ?? null;
   const [showEventForm, setShowEventForm] = useState(false);
+  const { t, tn, locale } = useT();
 
   const handlePrevMonth = () => {
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1));
@@ -50,11 +52,11 @@ const Calendar = () => {
 
         {error && <div className="alert-error mb-4">{error}</div>}
         {loading && (
-          <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">Loading your events...</p>
+          <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">{t('calendar.loading')}</p>
         )}
 
         <div className="mb-2 grid grid-cols-7 gap-1 sm:gap-2">
-          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => (
+          {t('calendar.weekdays').split(',').map((day) => (
             <div key={day} className="stat-label text-center">
               {day}
             </div>
@@ -77,7 +79,7 @@ const Calendar = () => {
         <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-2 border-t border-gray-100 pt-4 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
           {(Object.keys(EVENT_TYPE_LABELS) as EventType[]).map((type) => (
             <li key={type} className="flex items-center gap-1.5">
-              <span className={`h-2 w-2 rounded-full ${getEventColor(type)}`} /> {EVENT_TYPE_LABELS[type]}
+              <span className={`h-2 w-2 rounded-full ${getEventColor(type)}`} /> {t(EVENT_TYPE_LABELS[type])}
             </li>
           ))}
         </ul>
@@ -86,11 +88,11 @@ const Calendar = () => {
       <aside className="card h-fit p-5">
         <h3 className="card-title">
           {selectedDate
-            ? selectedDate.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
-            : 'Pick a day'}
+            ? selectedDate.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })
+            : t('calendar.pickDay')}
         </h3>
         <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
-          {selectedEvents.length === 0 ? 'Nothing planned' : `${selectedEvents.length} ${selectedEvents.length === 1 ? 'item' : 'items'}`}
+          {selectedEvents.length === 0 ? t('calendar.nothingPlanned') : tn('calendar.items', selectedEvents.length)}
         </p>
 
         <div className="mt-4 space-y-1.5">
@@ -105,7 +107,7 @@ const Calendar = () => {
 
         {selectedDate && (
           <button onClick={() => setShowEventForm(true)} className="btn btn-soft mt-4 w-full">
-            <CalendarPlus className="h-4 w-4" /> Add to this day
+            <CalendarPlus className="h-4 w-4" /> {t('calendar.addToDay')}
           </button>
         )}
       </aside>
@@ -113,7 +115,7 @@ const Calendar = () => {
       <Modal
         isOpen={showEventForm}
         onClose={() => setShowEventForm(false)}
-        title="New event"
+        title={t('calendar.newEvent')}
       >
         <EventForm
           onClose={() => setShowEventForm(false)}
@@ -124,7 +126,7 @@ const Calendar = () => {
       <Modal
         isOpen={!!selectedEvent}
         onClose={() => setSelectedEventId(null)}
-        title={selectedEvent?.name ?? 'Event'}
+        title={selectedEvent?.name ?? t('calendar.event')}
       >
         {selectedEvent && (
           <EventDetails

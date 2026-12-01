@@ -1,4 +1,8 @@
 import api from './api';
+import { LOCALES, Lang, MessageKey, Translator, useLanguageStore } from '../i18n';
+import { en as budgetMessages } from '../i18n/messages/budget';
+
+const CATEGORY_KEYS = budgetMessages;
 
 // Money comes from the API as strings ("12.50") so no precision is lost.
 // Keep it as a string in the app and only turn it into a number for display or charts.
@@ -55,10 +59,21 @@ export interface DailyTotal {
   receipts: number;
 }
 
-const euro = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+const euroFormats: Partial<Record<Lang, Intl.NumberFormat>> = {};
+const euro = () => {
+  const lang = useLanguageStore.getState().lang;   // '6,40 €' in Finnish, '€6.40' in English
+  return (euroFormats[lang] ??= new Intl.NumberFormat(LOCALES[lang], { style: 'currency', currency: 'EUR' }));
+};
 
+/** Components that show money also call useT(), so they re-render when the language changes. */
 export const formatMoney = (value: Money | number | null | undefined): string =>
-  value === null || value === undefined || value === '' ? '-' : euro.format(Number(value));
+  value === null || value === undefined || value === '' ? '-' : euro().format(Number(value));
+
+/** Categories are stored in English (the API's names); shown in the UI language */
+export const categoryLabel = (category: string, t: Translator['t']): string => {
+  const key = `budget.category.${category}`;
+  return key in CATEGORY_KEYS ? t(key as MessageKey) : category;
+};
 
 /** Sums money strings in whole cents to avoid floating point drift. */
 export const sumMoney = (values: (Money | null | undefined)[]): Money => {

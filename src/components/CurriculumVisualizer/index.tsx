@@ -22,6 +22,7 @@ import { useReviews } from '../../hooks/useReviews';
 import { courseKey } from '../../services/reviewsApi';
 import Modal from '../Modal';
 import CourseReviews from '../Reviews/CourseReviews';
+import { useT } from '../../i18n';
 
 const nodeTypes = {
   course: CourseNode,
@@ -33,6 +34,7 @@ const frame = 'h-[calc(100vh-15rem)] min-h-[28rem] w-full overflow-hidden rounde
 const CurriculumVisualizer = () => {
   const { user } = useAuthStore();
   const { isDarkMode } = useTheme();
+  const { t, tn } = useT();
   const { courses, loading: coursesLoading, error: coursesError } = useCourses(user?.classId);
   const { completedCourses, loading: completedLoading } = useCompletedCourses();
 
@@ -78,7 +80,7 @@ const CurriculumVisualizer = () => {
   if (!user) {
     return (
       <div className={`${frame} flex items-center justify-center`}>
-        <div className="text-red-500 dark:text-red-400">Please log in to view the curriculum.</div>
+        <div className="text-red-500 dark:text-red-400">{t('curriculum.pleaseLogIn')}</div>
       </div>
     );
   }
@@ -86,7 +88,7 @@ const CurriculumVisualizer = () => {
   if (coursesLoading || completedLoading) {
     return (
       <div className={`${frame} flex items-center justify-center`}>
-        <div className="text-gray-500 dark:text-gray-400">Loading courses...</div>
+        <div className="text-gray-500 dark:text-gray-400">{t('curriculum.loading')}</div>
       </div>
     );
   }
@@ -104,13 +106,11 @@ const CurriculumVisualizer = () => {
       <div className={`${frame} flex items-center justify-center p-6`}>
         <div className="max-w-md text-center">
           <BookOpen className="mx-auto h-10 w-10 text-gray-300 dark:text-gray-600" />
-          <p className="mt-4 font-medium text-gray-900 dark:text-gray-100">No course data for class {user.classId} yet</p>
+          <p className="mt-4 font-medium text-gray-900 dark:text-gray-100">{t('curriculum.noData', { classId: user.classId })}</p>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            {user.courseLink
-              ? 'Your class’s course plan isn’t in EduQuest yet, and no completed courses were found in your Koski records.'
-              : 'Your class’s course plan isn’t in EduQuest yet. Add your Opintopolku link to see your completed courses here.'}
+            {user.courseLink ? t('curriculum.noDataNoCourses') : t('curriculum.noDataAddLink')}
           </p>
-          {!user.courseLink && <Link to="/profile" className="btn btn-soft mt-4">Go to profile</Link>}
+          {!user.courseLink && <Link to="/profile" className="btn btn-soft mt-4">{t('curriculum.goToProfile')}</Link>}
         </div>
       </div>
     );
@@ -122,8 +122,7 @@ const CurriculumVisualizer = () => {
         <div className="flex items-start gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-100">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            The course plan for class <strong>{user.classId}</strong> isn’t in EduQuest yet, so this map shows
-            your <strong>{completedCourses.length} completed courses</strong> from Koski, grouped by semester.
+            {t('curriculum.fallbackNote', { classId: user.classId, count: tn('curriculum.completedCourses', completedCourses.length) })}
           </p>
         </div>
       )}
@@ -172,7 +171,7 @@ const CurriculumVisualizer = () => {
         </ReactFlow>
       </div>
 
-      <Modal isOpen={openCourse !== null} onClose={() => setOpenCourse(null)} title={openCourse?.name ?? 'Course'}>
+      <Modal isOpen={openCourse !== null} onClose={() => setOpenCourse(null)} title={openCourse?.name ?? t('curriculum.course')}>
         {openCourse && (
           <CourseReviews
             key={openCourse.name}

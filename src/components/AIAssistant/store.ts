@@ -7,11 +7,15 @@ import { isAxiosError } from 'axios';
 import api from '../../services/api';
 import { AIState, Message, Proposal } from './types';
 import { CompletedCourse } from '../../hooks/useCompletedCourses';
+import { translate } from '../../i18n';
+import { translateServerMessage } from '../../i18n/apiErrors';
 
+// The text comes from the translations when shown (MessageComponent), so it follows the UI language
 const GREETING: Message = {
   role: 'assistant',
-  content: 'Hello! I\'m your EduQuest study assistant. I know your completed courses and upcoming calendar tasks, so I can help you plan your studies. What would you like to know?',
+  content: '',
   localOnly: true,
+  greeting: true,
 };
 
 const currentUserId = () => useAuthStore.getState().user?.id ?? null;
@@ -71,17 +75,15 @@ export const useAIStore = create<AIState>()(persist((set, get) => ({
       const apiDetail = isAxiosError(error) ? error.response?.data?.detail : undefined;
       const errorMessage =
         typeof apiDetail === 'string'
-          ? apiDetail
-          : error instanceof Error
-            ? error.message
-            : 'Failed to connect to AI service';
+          ? translateServerMessage(apiDetail)
+          : translate('assistant.connectFailed');
       
       set((state) => ({
         messages: [
           ...state.messages,
           {
             role: 'assistant',
-            content: `Sorry, something went wrong: ${errorMessage}. Please try again in a moment.`,
+            content: translate('assistant.error', { error: errorMessage }),
             localOnly: true,
           },
         ],

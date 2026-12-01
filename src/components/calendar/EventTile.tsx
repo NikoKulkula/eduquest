@@ -2,6 +2,7 @@ import React from 'react';
 import { Event } from './types';
 import { CheckCircle2, Circle } from 'lucide-react';
 import { EVENT_TYPE_LABELS, getEventColor } from './utils/eventUtils';
+import { useT } from '../../i18n';
 
 interface EventTileProps {
   event: Event;
@@ -9,6 +10,7 @@ interface EventTileProps {
 }
 
 const EventTile: React.FC<EventTileProps> = ({ event, onClick }) => {
+  const { t } = useT();
   return (
     <button
       type="button"
@@ -20,12 +22,12 @@ const EventTile: React.FC<EventTileProps> = ({ event, onClick }) => {
         <span className={`block truncate text-sm font-medium ${event.completed ? 'text-gray-400 line-through' : 'text-gray-900 dark:text-gray-100'}`}>
           {event.name}
         </span>
-        <span className="block text-xs text-gray-500 dark:text-gray-400">{EVENT_TYPE_LABELS[event.type]}</span>
+        <span className="block text-xs text-gray-500 dark:text-gray-400">{t(EVENT_TYPE_LABELS[event.type])}</span>
       </span>
       {event.completed ? (
-        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-label="Completed" />
+        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-label={t('calendar.completed')} />
       ) : (
-        <Circle className="h-4 w-4 shrink-0 text-gray-300 dark:text-gray-600" aria-label="Not completed" />
+        <Circle className="h-4 w-4 shrink-0 text-gray-300 dark:text-gray-600" aria-label={t('calendar.notCompleted')} />
       )}
     </button>
   );

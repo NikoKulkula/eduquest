@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import axios from 'axios';
 import {
   ArrowDownUp, CalendarDays, ExternalLink, Info, Laptop, Loader2, MapPin, Search, Sparkles, Users, Wallet,
 } from 'lucide-react';
@@ -9,14 +8,16 @@ import {
   METHOD_LABELS, Method, SOURCE_LABELS, Source, electivesApi, formatCredits, htmlToText,
 } from '../../services/electivesApi';
 import { ratingTone } from '../../services/reviewsApi';
+import { MessageKey, useT } from '../../i18n';
+import { apiErrorText } from '../../i18n/apiErrors';
 
-const SORTS: { key: ElectiveSort; label: string }[] = [
-  { key: 'quick', label: 'Quick credits first' },
-  { key: 'credits', label: 'Fewest credits first' },
-  { key: 'name', label: 'A–Z' },
+const SORTS: { key: ElectiveSort; label: MessageKey }[] = [
+  { key: 'quick', label: 'electives.sort.quick' },
+  { key: 'credits', label: 'electives.sort.credits' },
+  { key: 'name', label: 'electives.sort.name' },
 ];
 const CREDIT_BANDS: { key: CreditsBand | null; label: string }[] = [
-  { key: null, label: 'Any' }, { key: '1-3', label: '1–3' }, { key: '4-5', label: '4–5' }, { key: '6+', label: '6+' },
+  { key: null, label: '' }, { key: '1-3', label: '1–3' }, { key: '4-5', label: '4–5' }, { key: '6+', label: '6+' },
 ];
 const METHODS: Method[] = ['online', 'independent', 'distance'];
 const SOURCES: Source[] = ['opintopolku', 'moocfi'];
@@ -41,15 +42,11 @@ const chip = (active: boolean) =>
     ? 'border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500'
     : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300'}`;
 
-const errorText = (err: unknown, fallback: string) => {
-  const detail = axios.isAxiosError(err) ? err.response?.data?.detail : undefined;
-  return typeof detail === 'string' ? detail : fallback;
-};
-
 /** Details of one course: fetched from Opintopolku (through the API) when opened. */
 const ElectiveDetailsView: React.FC<{ course: Elective }> = ({ course }) => {
   const [details, setDetails] = useState<ElectiveDetails | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { t, formatNumber, formatDate } = useT();
 
   const isMooc = course.source === 'moocfi';
 
@@ -57,7 +54,7 @@ const ElectiveDetailsView: React.FC<{ course: Elective }> = ({ course }) => {
     if (isMooc || !course.implementation_oid) return;
     electivesApi.details(course.implementation_oid)
       .then(setDetails)
-      .catch((err) => setError(errorText(err, 'Could not load the course details.')));
+      .catch((err) => setError(apiErrorText(err, 'electives.detailsFailed')));
   }, [course.implementation_oid, isMooc]);
 
   const description = isMooc ? (course.description ?? '') : htmlToText(details?.description ?? null);
@@ -67,20 +64,20 @@ const ElectiveDetailsView: React.FC<{ course: Elective }> = ({ course }) => {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-2">
-        <span className="chip bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-200">{formatCredits(course.credits_min, course.credits_max)}</span>
+        <span className="chip bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-200">{formatCredits(course.credits_min, course.credits_max, t)}</span>
         {course.methods.map((m) => (
-          <span key={m} className="chip bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">{METHOD_LABELS[m]}</span>
+          <span key={m} className="chip bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">{t(METHOD_LABELS[m])}</span>
         ))}
         {isMooc && <span className="chip bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">mooc.fi</span>}
         {isMooc && course.language && LANGUAGE_LABELS[course.language] && (
-          <span className="chip bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">{LANGUAGE_LABELS[course.language]}</span>
+          <span className="chip bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">{t(LANGUAGE_LABELS[course.language])}</span>
         )}
-        {details?.open_university && <span className="chip bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">Open university</span>}
+        {details?.open_university && <span className="chip bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">{t('electives.openUniversity')}</span>}
         {(details?.enrolment_open ?? course.enrolment_open) && (
-          <span className="chip bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">{isMooc ? 'Open now' : 'Enrolment open'}</span>
+          <span className="chip bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">{isMooc ? t('electives.openNow') : t('electives.enrolmentOpen')}</span>
         )}
         {isMooc && !course.enrolment_open && (
-          <span className="chip bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">Upcoming</span>
+          <span className="chip bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">{t('electives.upcoming')}</span>
         )}
       </div>
 
@@ -89,9 +86,9 @@ const ElectiveDetailsView: React.FC<{ course: Elective }> = ({ course }) => {
       {course.review && (
         <div className="card-muted flex flex-wrap items-center gap-2 text-sm">
           <Users className="h-4 w-4 text-indigo-500" />
-          <span className="text-gray-700 dark:text-gray-300">EduQuest students ({course.review.count}):</span>
-          <span className={`chip ${ratingTone(course.review.difficulty)}`}>Difficulty {course.review.difficulty.toFixed(1)}</span>
-          <span className={`chip ${ratingTone(course.review.workload)}`}>Workload {course.review.workload.toFixed(1)}</span>
+          <span className="text-gray-700 dark:text-gray-300">{t('electives.eduquestStudents', { n: course.review.count })}</span>
+          <span className={`chip ${ratingTone(course.review.difficulty)}`}>{t('electives.difficultyN', { n: formatNumber(course.review.difficulty, 1) })}</span>
+          <span className={`chip ${ratingTone(course.review.workload)}`}>{t('electives.workloadN', { n: formatNumber(course.review.workload, 1) })}</span>
         </div>
       )}
 
@@ -100,20 +97,19 @@ const ElectiveDetailsView: React.FC<{ course: Elective }> = ({ course }) => {
         <div className="card-muted flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
           <p>
-            mooc.fi courses are free. Credits are usually earned by registering for the course through the University of
-            Helsinki's open university; the course page explains how.
-            {course.start_date && <> Starts {new Date(course.start_date).toLocaleDateString('en-GB')}.</>}
+            {t('electives.moocInfo')}
+            {course.start_date && <> {t('electives.starts', { date: formatDate(course.start_date) })}</>}
           </p>
         </div>
       )}
 
       {!isMooc && !details && !error && course.implementation_oid && (
-        <p className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading details from Opintopolku...</p>
+        <p className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400"><Loader2 className="h-4 w-4 animate-spin" /> {t('electives.loadingDetails')}</p>
       )}
 
       {isMooc && description && (
         <div>
-          <h4 className="mb-1.5 font-semibold text-gray-900 dark:text-gray-100">About the course</h4>
+          <h4 className="mb-1.5 font-semibold text-gray-900 dark:text-gray-100">{t('electives.about')}</h4>
           <p className="max-h-60 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-gray-700 dark:text-gray-300">{description}</p>
         </div>
       )}
@@ -123,22 +119,22 @@ const ElectiveDetailsView: React.FC<{ course: Elective }> = ({ course }) => {
           <dl className="grid gap-3 sm:grid-cols-2">
             {(details.start_date || details.end_date) && (
               <div className="card-muted !p-3">
-                <dt className="stat-label flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" /> Dates</dt>
+                <dt className="stat-label flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" /> {t('electives.dates')}</dt>
                 <dd className="mt-1 text-sm text-gray-900 dark:text-gray-100">
-                  {[details.start_date, details.end_date].filter(Boolean).map((d) => new Date(d!).toLocaleDateString('en-GB')).join(' – ')}
+                  {[details.start_date, details.end_date].filter(Boolean).map((d) => formatDate(d!)).join(' – ')}
                 </dd>
               </div>
             )}
             {price && (
               <div className="card-muted !p-3">
-                <dt className="stat-label flex items-center gap-1.5"><Wallet className="h-3.5 w-3.5" /> Price</dt>
+                <dt className="stat-label flex items-center gap-1.5"><Wallet className="h-3.5 w-3.5" /> {t('electives.price')}</dt>
                 <dd className="mt-1 line-clamp-3 text-sm text-gray-900 dark:text-gray-100">{price}</dd>
               </div>
             )}
           </dl>
           {description && (
             <div>
-              <h4 className="mb-1.5 font-semibold text-gray-900 dark:text-gray-100">About the course</h4>
+              <h4 className="mb-1.5 font-semibold text-gray-900 dark:text-gray-100">{t('electives.about')}</h4>
               {/* Plain text only: the HTML from Opintopolku is never inserted into the page */}
               <p className="max-h-60 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-gray-700 dark:text-gray-300">{description}</p>
             </div>
@@ -148,15 +144,15 @@ const ElectiveDetailsView: React.FC<{ course: Elective }> = ({ course }) => {
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          {isMooc ? 'Source: mooc.fi, University of Helsinki' : 'Source: Opintopolku, open data'}
+          {isMooc ? t('electives.sourceMooc') : t('electives.sourceOpintopolku')}
         </p>
         <div className="flex gap-2">
           <a href={course.url} target="_blank" rel="noreferrer" className={isMooc ? 'btn btn-primary' : 'btn btn-secondary'}>
-            {isMooc ? 'Go to the course' : 'Opintopolku'} <ExternalLink className="h-3.5 w-3.5" />
+            {isMooc ? t('electives.goToCourse') : 'Opintopolku'} <ExternalLink className="h-3.5 w-3.5" />
           </a>
           {enrolUrl && (
             <a href={enrolUrl} target="_blank" rel="noreferrer" className="btn btn-primary">
-              Enrol <ExternalLink className="h-3.5 w-3.5" />
+              {t('electives.enrol')} <ExternalLink className="h-3.5 w-3.5" />
             </a>
           )}
         </div>
@@ -180,11 +176,12 @@ const ElectivesFinder: React.FC = () => {
   const [unavailable, setUnavailable] = useState<Source[]>([]);
   const [open, setOpen] = useState<Elective | null>(null);
   const requestId = useRef(0);
+  const { t, tn, formatNumber } = useT();
 
   // Search as the user types, but not on every keystroke
   useEffect(() => {
-    const t = setTimeout(() => setFilters((f) => (f.q === query ? f : { ...f, q: query })), 300);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setFilters((f) => (f.q === query ? f : { ...f, q: query })), 300);
+    return () => clearTimeout(timer);
   }, [query]);
 
   // A new filter starts from page 1; "Show more" adds the next page
@@ -200,7 +197,7 @@ const ElectivesFinder: React.FC = () => {
       setUnavailable(result.unavailable ?? []);
       setPage(nextPage);
     } catch (err) {
-      if (id === requestId.current) setError(errorText(err, 'Could not load courses from Opintopolku.'));
+      if (id === requestId.current) setError(apiErrorText(err, 'electives.loadFailed'));
     } finally {
       if (id === requestId.current) setLoading(false);
     }
@@ -228,54 +225,54 @@ const ElectivesFinder: React.FC = () => {
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by course or university" aria-label="Search courses" className="input pl-10" />
+              placeholder={t('electives.searchPlaceholder')} aria-label={t('electives.searchLabel')} className="input pl-10" />
           </div>
           <div className="relative sm:w-56">
             <ArrowDownUp className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <select value={filters.sort} onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as ElectiveSort }))}
-              aria-label="Sort courses" className="input appearance-none pl-10">
-              {SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+              aria-label={t('electives.sortLabel')} className="input appearance-none pl-10">
+              {SORTS.map((s) => <option key={s.key} value={s.key}>{t(s.label)}</option>)}
             </select>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Field of study">
-          <span className="stat-label mr-1">Field</span>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('electives.fieldGroup')}>
+          <span className="stat-label mr-1">{t('electives.fieldLabel')}</span>
           {FIELDS.slice(0, moreFields ? FIELDS.length : MAIN_FIELDS).map((f) => (
             <button key={f.code} type="button" aria-pressed={filters.fields.includes(f.code)} onClick={() => toggleField(f.code)}
               className={chip(filters.fields.includes(f.code))}>
-              {f.label}
+              {t(f.label)}
             </button>
           ))}
           <button type="button" onClick={() => setMoreFields(!moreFields)} aria-expanded={moreFields}
             className="px-1 text-xs font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
-            {moreFields ? 'Fewer fields' : 'More fields'}
+            {moreFields ? t('electives.fewerFields') : t('electives.moreFields')}
           </button>
           {filters.fields.length === 0 && (
-            <span className="text-xs text-gray-500 dark:text-gray-400">Pick your field to hide unrelated courses; your choice is remembered.</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">{t('electives.pickField')}</span>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Teaching method">
-            <span className="stat-label mr-1">Method</span>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('electives.methodGroup')}>
+            <span className="stat-label mr-1">{t('electives.methodLabel')}</span>
             {METHODS.map((m) => (
               <button key={m} type="button" aria-pressed={filters.methods.includes(m)} onClick={() => toggleMethod(m)} className={chip(filters.methods.includes(m))}>
-                {METHOD_LABELS[m]}
+                {t(METHOD_LABELS[m])}
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Credits">
-            <span className="stat-label mr-1">Credits</span>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('electives.creditsLabel')}>
+            <span className="stat-label mr-1">{t('electives.creditsLabel')}</span>
             {CREDIT_BANDS.map((b) => (
-              <button key={b.label} type="button" aria-pressed={filters.credits === b.key}
+              <button key={b.key ?? 'any'} type="button" aria-pressed={filters.credits === b.key}
                 onClick={() => setFilters((f) => ({ ...f, credits: b.key }))} className={chip(filters.credits === b.key)}>
-                {b.label}
+                {b.key === null ? t('electives.any') : b.label}
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Source">
-            <span className="stat-label mr-1">Source</span>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('electives.sourceLabel')}>
+            <span className="stat-label mr-1">{t('electives.sourceLabel')}</span>
             {SOURCES.map((src) => (
               <button key={src} type="button" aria-pressed={filters.sources.includes(src)} onClick={() => toggleSource(src)}
                 className={chip(filters.sources.includes(src))}>
@@ -287,24 +284,25 @@ const ElectivesFinder: React.FC = () => {
             <input type="checkbox" checked={filters.enrolmentOpen}
               onChange={(e) => setFilters((f) => ({ ...f, enrolmentOpen: e.target.checked }))}
               className="h-4 w-4 accent-indigo-600" />
-            Enrolment open now
+            {t('electives.enrolmentOpenNow')}
           </label>
         </div>
 
         {filters.sort === 'quick' && (
           <p className="flex items-start gap-2 text-xs text-gray-500 dark:text-gray-400">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            “Quick credits” puts self-paced online courses with few credits first. It is not a difficulty rating: check student ratings where a course has them.
+            {t('electives.quickInfo')}
           </p>
         )}
       </section>
 
       <section className="card">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="card-title">{loading && items.length === 0 ? 'Searching...' : `${total} courses`}</h2>
+          <h2 className="card-title">{loading && items.length === 0 ? t('electives.searching') : tn('common.courses', total)}</h2>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Courses from <a href="https://opintopolku.fi" target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">Opintopolku</a>
-            {' '}and <a href="https://www.mooc.fi" target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">mooc.fi</a>
+            {t('electives.coursesFrom')}{' '}
+            <a href="https://opintopolku.fi" target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">Opintopolku</a>
+            {t('electives.and')}<a href="https://www.mooc.fi" target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">mooc.fi</a>
           </p>
         </div>
 
@@ -312,14 +310,14 @@ const ElectivesFinder: React.FC = () => {
         {!error && unavailable.length > 0 && (
           <p className="mb-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
             <Info className="h-4 w-4 shrink-0" />
-            {unavailable.map((src) => SOURCE_LABELS[src]).join(' and ')} is not available right now; showing the other source only.
+            {t('electives.unavailable', { sources: unavailable.map((src) => SOURCE_LABELS[src]).join(t('electives.and')) })}
           </p>
         )}
 
         {!error && !loading && items.length === 0 && (
           <div className="rounded-xl border border-dashed border-gray-300 px-4 py-12 text-center dark:border-gray-700">
-            <p className="font-medium text-gray-900 dark:text-gray-100">No courses match these filters</p>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Try another credit range or turn off “Enrolment open now”.</p>
+            <p className="font-medium text-gray-900 dark:text-gray-100">{t('electives.noMatch')}</p>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{t('electives.noMatchHint')}</p>
           </div>
         )}
 
@@ -332,19 +330,19 @@ const ElectivesFinder: React.FC = () => {
                   <span className="font-display text-base font-bold leading-none">
                     {c.credits_min ?? '–'}{c.credits_max !== null && c.credits_min !== null && c.credits_max !== c.credits_min && <span className="text-xs">–{c.credits_max}</span>}
                   </span>
-                  <span className="text-[10px] leading-tight">cr</span>
+                  <span className="text-[10px] leading-tight">{t('electives.creditsShort')}</span>
                 </span>
                 <div className="min-w-0 flex-1 basis-60">
                   <p className="line-clamp-2 font-medium text-gray-900 dark:text-gray-100" title={c.name}>{c.name}</p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
-                    <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {c.organisers.slice(0, 2).join(', ') || 'Organiser not given'}{c.organisers.length > 2 ? ` +${c.organisers.length - 2}` : ''}</span>
-                    <span className="flex items-center gap-1"><Laptop className="h-3 w-3" /> {c.methods.map((m) => METHOD_LABELS[m]).join(' · ')}</span>
+                    <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {c.organisers.slice(0, 2).join(', ') || t('electives.organiserMissing')}{c.organisers.length > 2 ? ` +${c.organisers.length - 2}` : ''}</span>
+                    <span className="flex items-center gap-1"><Laptop className="h-3 w-3" /> {c.methods.map((m) => t(METHOD_LABELS[m])).join(' · ')}</span>
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {c.source === 'moocfi' && <span className="chip bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">mooc.fi</span>}
-                  {c.review && <span className={`chip ${ratingTone(c.review.difficulty)}`}><Users className="h-3 w-3" /> {c.review.difficulty.toFixed(1)}/5</span>}
-                  {c.enrolment_open && <span className="chip bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">{c.source === 'moocfi' ? 'Open now' : 'Enrolment open'}</span>}
+                  {c.review && <span className={`chip ${ratingTone(c.review.difficulty)}`}><Users className="h-3 w-3" /> {formatNumber(c.review.difficulty, 1)}/5</span>}
+                  {c.enrolment_open && <span className="chip bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">{c.source === 'moocfi' ? t('electives.openNow') : t('electives.enrolmentOpen')}</span>}
                 </div>
               </button>
             </li>
@@ -355,13 +353,13 @@ const ElectivesFinder: React.FC = () => {
           <div className="mt-4 flex justify-center">
             <button onClick={() => load(page + 1, true)} disabled={loading} className="btn btn-secondary">
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              Show more ({total - items.length} left)
+              {t('electives.showMoreLeft', { n: total - items.length })}
             </button>
           </div>
         )}
       </section>
 
-      <Modal isOpen={open !== null} onClose={() => setOpen(null)} title={open?.name ?? 'Course'} size="xl">
+      <Modal isOpen={open !== null} onClose={() => setOpen(null)} title={open?.name ?? t('reviews.course')} size="xl">
         {open && <ElectiveDetailsView key={open.oid} course={open} />}
       </Modal>
     </div>

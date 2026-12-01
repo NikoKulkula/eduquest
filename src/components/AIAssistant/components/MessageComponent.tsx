@@ -5,6 +5,7 @@ import ReactMarkdown, { Components } from 'react-markdown';
 import { Message } from '../types';
 import { CodeBlock } from '../CodeBlock';
 import { ProposalActions } from './ProposalActions';
+import { useT } from '../../../i18n';
 
 interface MessageComponentProps {
   message: Message;
@@ -26,6 +27,7 @@ export const MessageComponent: React.FC<MessageComponentProps> = ({ message, ind
     ),
   };
 
+  const { t } = useT();
   const isUser = message.role === 'user';
 
   return (
@@ -49,7 +51,7 @@ export const MessageComponent: React.FC<MessageComponentProps> = ({ message, ind
         }`}
       >
         <ReactMarkdown components={components}>
-          {message.content}
+          {message.greeting ? t('assistant.greeting') : message.content}
         </ReactMarkdown>
         {message.proposal && <ProposalActions index={index} proposal={message.proposal} />}
       </div>

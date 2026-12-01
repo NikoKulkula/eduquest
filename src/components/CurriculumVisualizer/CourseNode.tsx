@@ -2,6 +2,7 @@ import React from 'react';
 import { Handle, Position } from 'reactflow';
 import { BookOpen, Clock, Trophy, CheckCircle, Users } from 'lucide-react';
 import { CourseSummary, ratingTone } from '../../services/reviewsApi';
+import { useT } from '../../i18n';
 
 interface CourseNodeProps {
   data: {
@@ -18,6 +19,7 @@ interface CourseNodeProps {
 }
 
 const CourseNode: React.FC<CourseNodeProps> = ({ data }) => {
+  const { t, formatNumber } = useT();
   const difficultyColor = {
     Beginner: 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200',
     Intermediate: 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-200',
@@ -37,13 +39,13 @@ const CourseNode: React.FC<CourseNodeProps> = ({ data }) => {
         <div className="flex justify-between items-start">
           <h3 className="line-clamp-2 font-semibold leading-snug text-gray-800 dark:text-gray-100" title={data.label}>{data.label}</h3>
           {data.isCompleted && (
-            <CheckCircle className="w-5 h-5 text-emerald-500 dark:text-emerald-400 ml-2 flex-shrink-0" aria-label="Completed" />
+            <CheckCircle className="w-5 h-5 text-emerald-500 dark:text-emerald-400 ml-2 flex-shrink-0" aria-label={t('curriculum.completed')} />
           )}
         </div>
         
         <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
           <Trophy className="w-4 h-4" />
-          <span>{data.credits} ECTS</span>
+          <span>{t('common.ects', { n: data.credits })}</span>
         </div>
         
         <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
@@ -53,15 +55,15 @@ const CourseNode: React.FC<CourseNodeProps> = ({ data }) => {
         
         {data.review ? (
           // Real ratings from students who completed the course
-          <span className={`chip w-fit ${ratingTone(data.review.difficulty)}`} title={`Workload ${data.review.workload}/5`}>
+          <span className={`chip w-fit ${ratingTone(data.review.difficulty)}`} title={t('curriculum.workloadTitle', { n: data.review.workload })}>
             <Users className="w-3 h-3" />
-            Difficulty {data.review.difficulty.toFixed(1)}/5 · {data.review.count}
+            {t('curriculum.difficultyChip', { n: formatNumber(data.review.difficulty, 1), count: data.review.count })}
           </span>
         ) : (
           // No reviews yet: a rough guess from the credits, labelled as such
-          <span className={`chip w-fit ${difficultyColor}`} title="Estimated from the credits; no student reviews yet">
+          <span className={`chip w-fit ${difficultyColor}`} title={t('curriculum.estimatedTitle')}>
             <BookOpen className="w-3 h-3" />
-            Est. {data.difficulty}
+            {t('curriculum.estimated', { level: t(`curriculum.level.${data.difficulty}`) })}
           </span>
         )}
       </div>

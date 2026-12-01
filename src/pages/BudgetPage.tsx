@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Loader2, Plus, ReceiptText, TrendingUp, Upload, Wallet } from 'lucide-react';
-import axios from 'axios';
 import ReceiptReview from '../components/Budget/ReceiptReview';
 import Modal from '../components/Modal';
 import PageHeader from '../components/PageHeader';
@@ -13,6 +12,8 @@ import {
   budgetApi, DailyTotal, Receipt, ReceiptInput, ScanResult, formatMoney, sumMoney,
 } from '../services/budgetApi';
 import { toDateKey } from '../components/calendar/utils/dateUtils';
+import { useT } from '../i18n';
+import { apiErrorText } from '../i18n/apiErrors';
 
 const CHART_DAYS = 30;
 
@@ -33,6 +34,7 @@ const BudgetPage = () => {
   const [scanning, setScanning] = useState(false);
   const cameraInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const { t } = useT();
 
   const chartStart = useMemo(() => {
     const d = new Date();
@@ -46,11 +48,11 @@ const BudgetPage = () => {
       setDaily(days);
       setError(null);
     } catch {
-      setError('Could not load your receipts.');
+      setError(t('budget.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [chartStart]);
+  }, [chartStart, t]);
 
   useEffect(() => {
     load();
@@ -100,20 +102,19 @@ const BudgetPage = () => {
       // Show the user's own file: no need to download it back from the server
       setFormState({ mode: 'scan', scan, imageUrl: URL.createObjectURL(file) });
     } catch (err) {
-      const detail = axios.isAxiosError(err) ? err.response?.data?.detail : undefined;
-      setError(typeof detail === 'string' ? detail : 'Could not read the receipt. Try again or add it manually.');
+      setError(apiErrorText(err, 'budget.scanFailed'));
     } finally {
       setScanning(false);
     }
   };
 
   const handleDelete = async (receipt: Receipt) => {
-    if (!window.confirm(`Delete the receipt from ${receipt.store_name}?`)) return;
+    if (!window.confirm(t('budget.confirmDelete', { store: receipt.store_name }))) return;
     try {
       await budgetApi.remove(receipt.id);
       await load();
     } catch {
-      setError('Could not delete the receipt.');
+      setError(t('budget.deleteFailed'));
     }
   };
 
@@ -136,9 +137,9 @@ const BudgetPage = () => {
   const daysOnTarget = goalNumber === null ? 0 : series.filter((d) => d.total <= goalNumber).length;
 
   const stats = [
-    { icon: Wallet, label: 'This month', value: formatMoney(monthTotal) },
-    { icon: TrendingUp, label: `Last ${CHART_DAYS} days`, value: formatMoney(last30Total) },
-    { icon: ReceiptText, label: 'Receipts this month', value: String(thisMonth.length) },
+    { icon: Wallet, label: t('budget.thisMonth'), value: formatMoney(monthTotal) },
+    { icon: TrendingUp, label: t('budget.lastDays', { n: CHART_DAYS }), value: formatMoney(last30Total) },
+    { icon: ReceiptText, label: t('budget.receiptsThisMonth'), value: String(thisMonth.length) },
   ];
 
   return (
@@ -149,19 +150,19 @@ const BudgetPage = () => {
 
       <PageHeader
         icon={Wallet}
-        title="Budget"
-        description="Scan or add receipts and follow your daily spending against a goal."
+        title={t('budget.title')}
+        description={t('budget.description')}
         actions={
           <>
             <button onClick={() => cameraInput.current?.click()} disabled={scanning} className="btn btn-primary">
               {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-              {scanning ? 'Reading receipt...' : 'Take photo'}
+              {scanning ? t('budget.reading') : t('budget.takePhoto')}
             </button>
             <button onClick={() => fileInput.current?.click()} disabled={scanning} className="btn btn-soft">
-              <Upload className="h-4 w-4" /> Upload
+              <Upload className="h-4 w-4" /> {t('budget.upload')}
             </button>
             <button onClick={() => setFormState({ mode: 'new' })} className="btn btn-secondary">
-              <Plus className="h-4 w-4" /> Add manually
+              <Plus className="h-4 w-4" /> {t('budget.addManually')}
             </button>
           </>
         }
@@ -188,7 +189,7 @@ const BudgetPage = () => {
       <div className="grid gap-6 xl:grid-cols-5">
         <section className="card min-w-0 text-gray-600 dark:text-gray-300 xl:col-span-3">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="card-title">Daily spending</h2>
+            <h2 className="card-title">{t('budget.dailySpending')}</h2>
             <DailyGoalEditor goal={goal} onSave={async (g) => setGoal(await budgetApi.setGoal(g))} />
           </div>
 
@@ -202,9 +203,9 @@ const BudgetPage = () => {
         </section>
 
         <section className="card min-w-0 xl:col-span-2">
-          <h2 className="card-title mb-2">Receipts</h2>
+          <h2 className="card-title mb-2">{t('budget.receipts')}</h2>
           {loading ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400">Loading...</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">{t('common.loading')}</p>
           ) : (
             <ReceiptList receipts={receipts} onEdit={openEdit} onDelete={handleDelete} />
           )}
@@ -214,7 +215,7 @@ const BudgetPage = () => {
       <Modal
         isOpen={formState.mode !== 'closed'}
         onClose={closeForm}
-        title={formState.mode === 'edit' ? 'Edit receipt' : formState.mode === 'scan' ? 'Check the scanned receipt' : 'Add receipt'}
+        title={formState.mode === 'edit' ? t('budget.editReceipt') : formState.mode === 'scan' ? t('budget.checkScanned') : t('budget.addReceipt')}
         size={formState.mode === 'scan' || (formState.mode === 'edit' && formState.receipt.image_path) ? 'wide' : 'xl'}
       >
         {formState.mode === 'new' && (

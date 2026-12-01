@@ -1,11 +1,12 @@
 import { EventType } from '../types';
+import type { MessageKey } from '../../../i18n';
 
-export const EVENT_TYPE_LABELS: Record<EventType, string> = {
-  deadline: 'Deadline',
-  exam: 'Exam',
-  assignment: 'Assignment',
-  note: 'Note',
-  other: 'Other',
+export const EVENT_TYPE_LABELS: Record<EventType, MessageKey> = {
+  deadline: 'calendar.type.deadline',
+  exam: 'calendar.type.exam',
+  assignment: 'calendar.type.assignment',
+  note: 'calendar.type.note',
+  other: 'calendar.type.other',
 };
 
 export const getEventColor = (type: EventType): string => {

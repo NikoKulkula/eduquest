@@ -4,6 +4,8 @@ import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../services/api';
 import PageHeader from '../components/PageHeader';
+import { useT } from '../i18n';
+import { apiErrorText } from '../i18n/apiErrors';
 
 // Share links are .../koski/opinnot/<secret>; newer ones add a category first,
 // e.g. .../koski/opinnot/aktiiviset-ja-paattyneet-opinnot/<secret>. The backend uses the last part.
@@ -12,6 +14,7 @@ const COURSE_LINK_REGEX = /^https:\/\/opintopolku\.fi\/koski\/opinnot\/(?:[\w-]+
 const ProfilePage = () => {
   const { user, updateUser, logout } = useAuthStore();
   const navigate = useNavigate();
+  const { t } = useT();
   const [profile, setProfile] = useState({
     name: '',
     email: '',
@@ -51,7 +54,7 @@ const ProfilePage = () => {
     const courseLink = profile.courseLink.trim().replace(/\/+$/, '');
 
     if (!validateCourseLink(courseLink)) {
-      setError('Please enter a valid Opintopolku URL (https://opintopolku.fi/koski/opinnot/...)');
+      setError(t('profile.invalidLink'));
       setIsLoading(false);
       return;
     }
@@ -72,10 +75,10 @@ const ProfilePage = () => {
       });
 
       setIsSuccess(true);
-      setError('Profile updated successfully!');
+      setError(t('profile.updated'));
     } catch (error) {
       setIsSuccess(false);
-      setError(error instanceof Error ? error.message : 'Failed to update profile');
+      setError(apiErrorText(error, 'errors.profileUpdateFailed'));
     } finally {
       setIsLoading(false);
     }
@@ -87,11 +90,11 @@ const ProfilePage = () => {
     <div className="page max-w-3xl">
       <PageHeader
         icon={UserCog}
-        title="Profile"
-        description="Your account details and the link to your study records."
+        title={t('profile.title')}
+        description={t('profile.description')}
         actions={
           <button onClick={handleLogout} className="btn btn-danger">
-            <LogOut className="h-4 w-4" /> Log out
+            <LogOut className="h-4 w-4" /> {t('nav.logOut')}
           </button>
         }
       />
@@ -113,7 +116,7 @@ const ProfilePage = () => {
           <span className={`chip ${linked
             ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
             : 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'}`}>
-            <LinkIcon className="h-3.5 w-3.5" /> {linked ? 'Records linked' : 'Records not linked'}
+            <LinkIcon className="h-3.5 w-3.5" /> {linked ? t('profile.linked') : t('profile.notLinked')}
           </span>
         </div>
       </div>
@@ -128,7 +131,7 @@ const ProfilePage = () => {
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="grid gap-6 sm:grid-cols-2">
             <div>
-              <label htmlFor="name" className="label">Name</label>
+              <label htmlFor="name" className="label">{t('profile.name')}</label>
               <div className="relative">
                 <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                 <input
@@ -143,7 +146,7 @@ const ProfilePage = () => {
             </div>
 
             <div>
-              <label htmlFor="email" className="label">Email</label>
+              <label htmlFor="email" className="label">{t('profile.email')}</label>
               <div className="relative">
                 <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                 <input
@@ -159,7 +162,7 @@ const ProfilePage = () => {
           </div>
 
           <div>
-            <label htmlFor="courseLink" className="label">Opintopolku share link</label>
+            <label htmlFor="courseLink" className="label">{t('profile.shareLink')}</label>
             <div className="relative">
               <LinkIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
               <input
@@ -173,19 +176,19 @@ const ProfilePage = () => {
               />
             </div>
             <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-              Create a share link in{' '}
+              {t('profile.helpBefore')}{' '}
               <a href="https://opintopolku.fi/oma-opintopolku/" target="_blank" rel="noreferrer"
                 className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
                 Oma Opintopolku <ExternalLink className="h-3 w-3" />
               </a>{' '}
-              and paste it here. Your completed courses then earn XP on the Character page.
+              {t('profile.helpAfter')}
             </p>
           </div>
 
           <div className="flex justify-end border-t border-gray-100 pt-6 dark:border-gray-800">
             <button type="submit" className="btn btn-primary" disabled={isLoading}>
               {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isLoading ? 'Saving...' : 'Save changes'}
+              {isLoading ? t('common.saving') : t('profile.saveChanges')}
             </button>
           </div>
         </form>

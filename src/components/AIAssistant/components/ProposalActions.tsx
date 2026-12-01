@@ -2,26 +2,28 @@ import React from 'react';
 import { Check } from 'lucide-react';
 import { useAIStore } from '../store';
 import { Proposal } from '../types';
+import { useT } from '../../../i18n';
 
 // Buttons under a suggested calendar entry. Nothing is saved without a press.
 export const ProposalActions: React.FC<{ index: number; proposal: Proposal }> = ({ index, proposal }) => {
   const { confirmProposal, cancelProposal } = useAIStore();
+  const { t } = useT();
 
   if (proposal.status === 'saved') {
     return (
       <p className="mt-2 flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
-        <Check className="h-4 w-4" aria-hidden="true" /> Added to your calendar
+        <Check className="h-4 w-4" aria-hidden="true" /> {t('assistant.added')}
       </p>
     );
   }
   if (proposal.status === 'cancelled') {
-    return <p className="mt-2 text-gray-500 dark:text-gray-400">Not added</p>;
+    return <p className="mt-2 text-gray-500 dark:text-gray-400">{t('assistant.notAdded')}</p>;
   }
 
   return (
     <div className="mt-3">
       {proposal.status === 'failed' && (
-        <p className="mb-2 text-red-600 dark:text-red-400">Could not save the entry. Try again.</p>
+        <p className="mb-2 text-red-600 dark:text-red-400">{t('assistant.saveFailed')}</p>
       )}
       <div className="flex flex-wrap gap-2">
         <button
@@ -30,7 +32,7 @@ export const ProposalActions: React.FC<{ index: number; proposal: Proposal }> = 
           disabled={proposal.status === 'saving'}
           onClick={() => confirmProposal(index)}
         >
-          Add to calendar
+          {t('assistant.addToCalendar')}
         </button>
         <button
           type="button"
@@ -38,7 +40,7 @@ export const ProposalActions: React.FC<{ index: number; proposal: Proposal }> = 
           disabled={proposal.status === 'saving'}
           onClick={() => cancelProposal(index)}
         >
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     </div>

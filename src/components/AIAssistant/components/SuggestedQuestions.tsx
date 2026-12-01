@@ -1,22 +1,20 @@
 import React from 'react';
 import { Sparkles } from 'lucide-react';
+import { MessageKey, useT } from '../../../i18n';
 
 interface SuggestedQuestionsProps {
   onSelectQuestion: (question: string) => void;
 }
 
-export const suggestedQuestions = [
-  "What courses should I take next?",
-  "What career paths align with my completed courses?",
-  "What skills am I missing for becoming a full-stack developer?",
-  "Which advanced courses am I qualified to take?",
-];
+export const suggestedQuestions: MessageKey[] = ['assistant.q1', 'assistant.q2', 'assistant.q3', 'assistant.q4'];
 
-export const SuggestedQuestions: React.FC<SuggestedQuestionsProps> = ({ onSelectQuestion }) => (
+export const SuggestedQuestions: React.FC<SuggestedQuestionsProps> = ({ onSelectQuestion }) => {
+  const { t } = useT();
+  return (
   <div className="px-4 pb-1 sm:px-5">
-    <p className="stat-label mb-2">Try asking</p>
+    <p className="stat-label mb-2">{t('assistant.tryAsking')}</p>
     <div className="flex flex-wrap gap-2">
-      {suggestedQuestions.map((question) => (
+      {suggestedQuestions.map((key) => t(key)).map((question) => (
         <button
           key={question}
           onClick={() => onSelectQuestion(question)}
@@ -28,4 +26,5 @@ export const SuggestedQuestions: React.FC<SuggestedQuestionsProps> = ({ onSelect
       ))}
     </div>
   </div>
-);
+  );
+};

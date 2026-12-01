@@ -3,19 +3,22 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Menu, X, MessageSquareQuote, GraduationCap, Brain, Receipt, Sparkles, Calendar, Home, Swords } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import SettingsMenu from './Settings/SettingsMenu';
+import { MessageKey, useT } from '../i18n';
 
-const navigation = [
-  { name: 'Home', href: '/', icon: Home },
-  { name: 'Calendar', href: '/calendar', icon: Calendar },
-  { name: 'Curriculum', href: '/curriculum', icon: Brain },
-  { name: 'Reviews', href: '/reviews', icon: MessageSquareQuote },
-  { name: 'Character', href: '/character', icon: GraduationCap },
-  { name: 'Assistant', href: '/ai-assistant', icon: Sparkles },
-  { name: 'Budget', href: '/budget', icon: Receipt },
+const navigation: { name: MessageKey; href: string; icon: typeof Home }[] = [
+  { name: 'nav.home', href: '/', icon: Home },
+  { name: 'nav.calendar', href: '/calendar', icon: Calendar },
+  { name: 'nav.curriculum', href: '/curriculum', icon: Brain },
+  { name: 'nav.reviews', href: '/reviews', icon: MessageSquareQuote },
+  { name: 'nav.character', href: '/character', icon: GraduationCap },
+  { name: 'nav.assistant', href: '/ai-assistant', icon: Sparkles },
+  { name: 'nav.budget', href: '/budget', icon: Receipt },
 ];
 
-export const Logo = () => (
-  <Link to="/" className="group flex items-center gap-2.5" aria-label="EduQuest home">
+export const Logo = () => {
+  const { t } = useT();
+  return (
+  <Link to="/" className="group flex items-center gap-2.5" aria-label={t('nav.logoLabel')}>
     <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-amber-400 text-white shadow-glow transition-transform group-hover:rotate-6">
       <Swords className="h-5 w-5" aria-hidden="true" />
     </span>
@@ -23,12 +26,14 @@ export const Logo = () => (
       Edu<span className="text-indigo-600 dark:text-indigo-400">Quest</span>
     </span>
   </Link>
-);
+  );
+};
 
 const NavigationBar = () => {
   const [isOpen, setIsOpen] = React.useState(false);
   const { isAuthenticated } = useAuthStore();
   const location = useLocation();
+  const { t } = useT();
 
   // Close the phone menu whenever the page changes
   React.useEffect(() => setIsOpen(false), [location.pathname]);
@@ -59,7 +64,7 @@ const NavigationBar = () => {
           {items.map((item) => (
             <NavLink key={item.name} to={item.href} end={item.href === '/'} className={desktopClass}>
               <item.icon className="h-4 w-4" aria-hidden="true" />
-              {item.name}
+              {t(item.name)}
             </NavLink>
           ))}
         </div>
@@ -67,14 +72,14 @@ const NavigationBar = () => {
         <div className="flex items-center gap-1">
           {!isAuthenticated && (
             <Link to="/auth?mode=login" className="btn btn-primary">
-              Sign in
+              {t('nav.signIn')}
             </Link>
           )}
           <SettingsMenu />
           <button
             onClick={() => setIsOpen(!isOpen)}
             className={`btn-icon lg:hidden ${isAuthenticated ? '' : '!hidden'}`}
-            aria-label={isOpen ? 'Close menu' : 'Open menu'}
+            aria-label={isOpen ? t('nav.closeMenu') : t('nav.openMenu')}
             aria-expanded={isOpen}
           >
             {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -88,7 +93,7 @@ const NavigationBar = () => {
             {items.map((item) => (
               <NavLink key={item.name} to={item.href} end={item.href === '/'} className={mobileClass}>
                 <item.icon className="h-5 w-5" aria-hidden="true" />
-                {item.name}
+                {t(item.name)}
               </NavLink>
             ))}
           </div>

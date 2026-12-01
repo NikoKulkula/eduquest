@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { useT } from '../i18n';
 
 interface ModalProps {
   isOpen: boolean;
@@ -12,6 +13,7 @@ interface ModalProps {
 const SIZES = { md: 'max-w-md', xl: 'max-w-3xl', wide: 'max-w-6xl' };
 
 const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, size = 'md' }) => {
+  const { t } = useT();
   // Close with Escape
   useEffect(() => {
     if (!isOpen) return;
@@ -32,7 +34,7 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, size = 
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <h3 className="font-display text-lg font-semibold text-gray-900 dark:text-gray-50">{title}</h3>
-          <button type="button" onClick={onClose} className="btn-icon -mr-2 -mt-1" aria-label="Close">
+          <button type="button" onClick={onClose} className="btn-icon -mr-2 -mt-1" aria-label={t('common.close')}>
             <X className="h-5 w-5" />
           </button>
         </div>

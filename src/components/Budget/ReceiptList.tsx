@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, Pencil, Trash2, Store } from 'lucide-react';
-import { Receipt, formatMoney } from '../../services/budgetApi';
+import { Receipt, categoryLabel, formatMoney } from '../../services/budgetApi';
+import { useT } from '../../i18n';
 import { fromDateKey } from '../calendar/utils/dateUtils';
 
 interface ReceiptListProps {
@@ -11,11 +12,12 @@ interface ReceiptListProps {
 
 const ReceiptList: React.FC<ReceiptListProps> = ({ receipts, onEdit, onDelete }) => {
   const [openId, setOpenId] = useState<number | null>(null);
+  const { t, formatDate } = useT();
 
   if (receipts.length === 0) {
     return (
       <p className="text-sm text-gray-500 dark:text-gray-400">
-        No receipts yet. Add your first one to start tracking your spending.
+        {t('budget.list.empty')}
       </p>
     );
   }
@@ -37,18 +39,18 @@ const ReceiptList: React.FC<ReceiptListProps> = ({ receipts, onEdit, onDelete })
                 <span className="flex-1 min-w-0">
                   <span className="block truncate font-medium text-gray-900 dark:text-gray-100">{r.store_name}</span>
                   <span className="block text-xs text-gray-500 dark:text-gray-400">
-                    {fromDateKey(r.purchase_date).toLocaleDateString('en-GB')}
+                    {formatDate(fromDateKey(r.purchase_date))}
                     {r.purchase_time ? ` ${r.purchase_time.slice(0, 5)}` : ''}
-                    {r.items.length ? ` · ${r.items.length} items` : ''}
+                    {r.items.length ? ` · ${t('budget.list.items', { n: r.items.length })}` : ''}
                   </span>
                 </span>
                 <span className="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{formatMoney(r.total)}</span>
               </button>
-              <button onClick={() => onEdit(r)} aria-label={`Edit ${r.store_name}`}
+              <button onClick={() => onEdit(r)} aria-label={t('budget.list.edit', { name: r.store_name })}
                 className="btn-icon h-8 w-8 hover:text-indigo-600 dark:hover:text-indigo-300">
                 <Pencil className="w-4 h-4" />
               </button>
-              <button onClick={() => onDelete(r)} aria-label={`Delete ${r.store_name}`}
+              <button onClick={() => onDelete(r)} aria-label={t('budget.list.delete', { name: r.store_name })}
                 className="btn-icon h-8 w-8 hover:text-red-600 dark:hover:text-red-400">
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -57,7 +59,7 @@ const ReceiptList: React.FC<ReceiptListProps> = ({ receipts, onEdit, onDelete })
             {open && (
               <div className="card-muted mt-2 ml-7 !p-3 text-sm text-gray-600 dark:text-gray-300">
                 {r.items.length === 0 ? (
-                  <p className="text-gray-500 dark:text-gray-400">Total only, no items.</p>
+                  <p className="text-gray-500 dark:text-gray-400">{t('budget.list.totalOnly')}</p>
                 ) : (
                   <table className="w-full">
                     <tbody>
@@ -67,7 +69,7 @@ const ReceiptList: React.FC<ReceiptListProps> = ({ receipts, onEdit, onDelete })
                           <td className="py-0.5 pr-2 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
                             {Number(item.quantity)} {item.unit}
                           </td>
-                          <td className="py-0.5 pr-2 text-xs text-gray-500 dark:text-gray-400">{item.category}</td>
+                          <td className="py-0.5 pr-2 text-xs text-gray-500 dark:text-gray-400">{categoryLabel(item.category, t)}</td>
                           <td className="py-0.5 text-right tabular-nums">{formatMoney(item.line_total)}</td>
                         </tr>
                       ))}

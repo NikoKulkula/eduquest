@@ -5,13 +5,15 @@ import { Mail, Lock, User, ArrowLeft, GraduationCap, Loader2, Trophy, CalendarCh
 import { useAuthStore } from '../store/authStore';
 import { auth, classes, ClassOption } from '../services/api';
 import { Logo } from '../components/NavigationBar';
+import { MessageKey, useT } from '../i18n';
+import { apiErrorText } from '../i18n/apiErrors';
 
 const PASSWORD_MIN_LENGTH = 8;
 
-const perks = [
-  { icon: Trophy, text: 'Turn completed credits into XP, levels and titles' },
-  { icon: CalendarCheck, text: 'Plan deadlines and exams in your own calendar' },
-  { icon: Sparkles, text: 'Ask a private AI assistant that runs on the server' },
+const perks: { icon: React.ElementType; text: MessageKey }[] = [
+  { icon: Trophy, text: 'auth.perk.xp' },
+  { icon: CalendarCheck, text: 'auth.perk.calendar' },
+  { icon: Sparkles, text: 'auth.perk.ai' },
 ];
 
 interface FieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -35,6 +37,7 @@ const Field: React.FC<FieldProps> = ({ id, label, icon: Icon, hint, className = 
 
 const AuthPage = () => {
   const [searchParams] = useSearchParams();
+  const { t } = useT();
   const [isLogin, setIsLogin] = useState(searchParams.get('mode') === 'login');
   const [formData, setFormData] = useState({
     name: '',
@@ -75,7 +78,7 @@ const AuthPage = () => {
       // A new account goes to the profile to add the Koski link; logging in lands on the home page
       navigate(isLogin ? '/' : '/profile');
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Authentication failed');
+      setError(apiErrorText(error, 'auth.failed'));
     } finally {
       setSubmitting(false);
     }
@@ -99,7 +102,7 @@ const AuthPage = () => {
         <div className="relative">
           <p className="text-sm font-medium text-indigo-100">EduQuest</p>
           <h2 className="mt-3 text-4xl font-extrabold leading-tight">
-            Your degree is a quest.<br />Let's track the progress.
+            {t('auth.brandTitle1')}<br />{t('auth.brandTitle2')}
           </h2>
         </div>
         <ul className="relative space-y-4">
@@ -108,7 +111,7 @@ const AuthPage = () => {
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 ring-1 ring-inset ring-white/25">
                 <Icon className="h-4 w-4" aria-hidden="true" />
               </span>
-              {text}
+              {t(text)}
             </li>
           ))}
         </ul>
@@ -116,21 +119,21 @@ const AuthPage = () => {
 
       <div className="mx-auto w-full max-w-md">
         <button onClick={() => navigate('/')} className="btn btn-ghost -ml-3 mb-6">
-          <ArrowLeft className="h-4 w-4" /> Back to home
+          <ArrowLeft className="h-4 w-4" /> {t('auth.back')}
         </button>
 
         <div className="mb-8">
           <div className="mb-6 lg:hidden"><Logo /></div>
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-            {isLogin ? 'Welcome back' : 'Create your account'}
+            {isLogin ? t('auth.welcomeBack') : t('auth.createTitle')}
           </h1>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-            {isLogin ? "Don't have an account? " : 'Already have an account? '}
+            {isLogin ? t('auth.noAccount') : t('auth.haveAccount')}{' '}
             <button
               onClick={() => { setIsLogin(!isLogin); setError(''); }}
               className="font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
             >
-              {isLogin ? 'Sign up' : 'Sign in'}
+              {isLogin ? t('auth.signUp') : t('auth.signIn')}
             </button>
           </p>
         </div>
@@ -146,13 +149,13 @@ const AuthPage = () => {
         >
           {!isLogin && (
             <>
-              <Field id="name" label="Full name" icon={User} type="text" required autoComplete="name"
+              <Field id="name" label={t('auth.fullName')} icon={User} type="text" required autoComplete="name"
                 value={formData.name} onChange={handleChange} placeholder="Aino Virtanen" />
-              <Field id="classId" label="Class ID" icon={GraduationCap} type="text" required
+              <Field id="classId" label={t('auth.classId')} icon={GraduationCap} type="text" required
                 list="class-suggestions" pattern="[A-Za-z0-9\-]{2,20}"
-                title="2-20 letters, digits or dashes, e.g. TTV22SAI"
+                title={t('auth.classIdTitle')}
                 value={formData.classId} onChange={handleChange} placeholder="TTV22SAI" className="uppercase"
-                hint="Your class code. Pick a suggestion or type your own.">
+                hint={t('auth.classIdHint')}>
                 <datalist id="class-suggestions">
                   {classOptions.map((c) => (
                     <option key={c.class_id} value={c.class_id}>
@@ -164,18 +167,18 @@ const AuthPage = () => {
             </>
           )}
 
-          <Field id="email" label="Email" icon={Mail} type="email" autoComplete="email" required
-            value={formData.email} onChange={handleChange} placeholder="you@example.com" />
+          <Field id="email" label={t('auth.email')} icon={Mail} type="email" autoComplete="email" required
+            value={formData.email} onChange={handleChange} placeholder={t('auth.emailPlaceholder')} />
 
-          <Field id="password" label="Password" icon={Lock} type="password" required
+          <Field id="password" label={t('auth.password')} icon={Lock} type="password" required
             autoComplete={isLogin ? 'current-password' : 'new-password'}
             minLength={isLogin ? undefined : PASSWORD_MIN_LENGTH}
             value={formData.password} onChange={handleChange}
-            placeholder={isLogin ? '••••••••' : `At least ${PASSWORD_MIN_LENGTH} characters`} />
+            placeholder={isLogin ? '••••••••' : t('auth.passwordPlaceholder', { n: PASSWORD_MIN_LENGTH })} />
 
           <button type="submit" disabled={submitting} className="btn btn-primary w-full py-3 text-base">
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            {isLogin ? 'Sign in' : 'Create account'}
+            {isLogin ? t('auth.signIn') : t('auth.createAccount')}
           </button>
         </motion.form>
       </div>

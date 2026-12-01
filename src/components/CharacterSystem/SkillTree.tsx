@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Lock } from 'lucide-react';
+import { MessageKey, useT } from '../../i18n';
 
 interface Skill {
   id: string;
@@ -20,6 +21,12 @@ interface SkillTreeProps {
 }
 
 const SkillTree: React.FC<SkillTreeProps> = ({ skills, icon, title, totalCredits }) => {
+  const { t } = useT();
+  // Skills are defined in English in the store; known ids have translations
+  const text = (key: string, fallback: string) => {
+    const translated = t(key as MessageKey);
+    return translated === key ? fallback : translated;
+  };
   return (
     <motion.div
       className="card-muted"
@@ -41,7 +48,7 @@ const SkillTree: React.FC<SkillTreeProps> = ({ skills, icon, title, totalCredits
             <div key={skill.id}>
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <span className={`text-sm font-medium ${isLocked ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>
-                  {skill.name}
+                  {text(`character.skill.${skill.id}`, skill.name)}
                 </span>
                 <span className="text-xs tabular-nums text-gray-500 dark:text-gray-400">
                   {skill.level}/{skill.maxLevel}
@@ -57,10 +64,10 @@ const SkillTree: React.FC<SkillTreeProps> = ({ skills, icon, title, totalCredits
               </div>
               {isLocked ? (
                 <p className="mt-1 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
-                  <Lock className="h-3 w-3" /> Unlocks at {skill.requiredCredits} credits
+                  <Lock className="h-3 w-3" /> {t('character.unlocksAt', { n: skill.requiredCredits })}
                 </p>
               ) : (
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{skill.description}</p>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{text(`character.skill.${skill.id}.desc`, skill.description)}</p>
               )}
             </div>
           );

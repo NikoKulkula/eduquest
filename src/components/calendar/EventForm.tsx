@@ -4,6 +4,8 @@ import { useCalendar } from './CalendarContext';
 import { Calendar, FileText, Tag } from 'lucide-react';
 import { fromDateKey, toDateKey } from './utils/dateUtils';
 import { EVENT_TYPE_LABELS } from './utils/eventUtils';
+import { useT } from '../../i18n';
+import { apiErrorText } from '../../i18n/apiErrors';
 
 interface EventFormProps {
   onClose: () => void;
@@ -12,6 +14,7 @@ interface EventFormProps {
 
 const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate }) => {
   const { addEvent } = useCalendar();
+  const { t } = useT();
   const [formData, setFormData] = useState<Partial<Event>>({
     date: initialDate || new Date(),
     type: 'other'
@@ -36,7 +39,7 @@ const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate }) => {
       onClose();
     } catch (err) {
       // Keep the form open with the user's input so nothing is lost
-      setSaveError(err instanceof Error ? err.message : 'Could not save the event.');
+      setSaveError(apiErrorText(err, 'calendar.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -46,7 +49,7 @@ const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate }) => {
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
         <label className="label">
-          Title
+          {t('calendar.form.title')}
         </label>
         <div className="relative">
           <input
@@ -63,7 +66,7 @@ const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate }) => {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="label">
-            Date
+            {t('calendar.form.date')}
           </label>
           <div className="relative">
             <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -79,7 +82,7 @@ const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate }) => {
 
         <div>
           <label className="label">
-            Type
+            {t('calendar.form.type')}
           </label>
           <div className="relative">
             <Tag className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -89,7 +92,7 @@ const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate }) => {
               className="input pl-10"
             >
               {Object.entries(EVENT_TYPE_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
+                <option key={value} value={value}>{t(label)}</option>
               ))}
             </select>
           </div>
@@ -98,7 +101,7 @@ const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate }) => {
 
       <div>
         <label className="label">
-          Description
+          {t('calendar.form.description')}
         </label>
         <div className="relative">
           <FileText className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-gray-400" />
@@ -122,14 +125,14 @@ const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate }) => {
           onClick={onClose}
           className="btn btn-secondary"
         >
-          Cancel
+          {t('common.cancel')}
         </button>
         <button
           type="submit"
           disabled={saving}
           className="btn btn-primary"
         >
-          {saving ? 'Saving...' : 'Add event'}
+          {saving ? t('common.saving') : t('calendar.addEvent')}
         </button>
       </div>
     </form>

@@ -7,6 +7,8 @@ export interface Message {
   content: string;
   /** Shown in the chat but never sent to the model (greeting, error notices) */
   localOnly?: boolean;
+  /** The greeting: its text is shown in the current UI language */
+  greeting?: boolean;
   /** A calendar entry the assistant suggests; saved only when the student confirms */
   proposal?: Proposal;
 }

@@ -1,3 +1,4 @@
+import type { Translator } from '../i18n';
 import api from './api';
 
 export interface ReviewInput {
@@ -55,8 +56,11 @@ export const reviewsApi = {
   },
 };
 
-export const DIFFICULTY_LABELS = ['', 'Very easy', 'Easy', 'Moderate', 'Hard', 'Very hard'];
-export const WORKLOAD_LABELS = ['', 'Very light', 'Light', 'Average', 'Heavy', 'Very heavy'];
+/** Words for ratings 1-5 (index 0 is unused), in the user's language */
+export const difficultyLabels = (t: Translator['t']) =>
+  ['', ...([1, 2, 3, 4, 5] as const).map((n) => t(`reviews.level.difficulty.${n}`))];
+export const workloadLabels = (t: Translator['t']) =>
+  ['', ...([1, 2, 3, 4, 5] as const).map((n) => t(`reviews.level.workload.${n}`))];
 
 /** Colour classes for a 1-5 rating: green (easy) to red (hard). */
 export const ratingTone = (value: number) =>

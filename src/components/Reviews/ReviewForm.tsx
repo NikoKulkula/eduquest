@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import axios from 'axios';
 import { Loader2, Trash2 } from 'lucide-react';
-import { DIFFICULTY_LABELS, MyReview, WORKLOAD_LABELS, reviewsApi } from '../../services/reviewsApi';
+import { MyReview, difficultyLabels, reviewsApi, workloadLabels } from '../../services/reviewsApi';
+import { useT } from '../../i18n';
+import { apiErrorText } from '../../i18n/apiErrors';
 
 interface RatingInputProps {
   id: string;
@@ -12,11 +13,13 @@ interface RatingInputProps {
 }
 
 /** Five buttons, 1 to 5, with the chosen level spelled out. */
-const RatingInput: React.FC<RatingInputProps> = ({ id, label, value, labels, onChange }) => (
+const RatingInput: React.FC<RatingInputProps> = ({ id, label, value, labels, onChange }) => {
+  const { t } = useT();
+  return (
   <fieldset>
     <legend id={id} className="label flex w-full items-center justify-between">
       <span>{label}</span>
-      <span className="text-xs font-normal text-gray-500 dark:text-gray-400">{value ? labels[value] : 'Pick 1–5'}</span>
+      <span className="text-xs font-normal text-gray-500 dark:text-gray-400">{value ? labels[value] : t('reviews.form.pick')}</span>
     </legend>
     <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-labelledby={id}>
       {[1, 2, 3, 4, 5].map((n) => (
@@ -43,7 +46,8 @@ const RatingInput: React.FC<RatingInputProps> = ({ id, label, value, labels, onC
       <span>{labels[1]}</span><span>{labels[5]}</span>
     </div>
   </fieldset>
-);
+  );
+};
 
 interface ReviewFormProps {
   courseName: string;
@@ -60,16 +64,14 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ courseName, existing, onSaved, 
   const [tip, setTip] = useState(existing?.tip ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useT();
 
-  const message = (err: unknown) => {
-    const detail = axios.isAxiosError(err) ? err.response?.data?.detail : undefined;
-    return typeof detail === 'string' ? detail : 'Could not save the review, please try again.';
-  };
+  const message = (err: unknown) => apiErrorText(err, 'reviews.form.saveFailed');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!difficulty || !workload) {
-      setError('Pick both a difficulty and a workload.');
+      setError(t('reviews.form.pickBoth'));
       return;
     }
     setBusy(true);
@@ -83,7 +85,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ courseName, existing, onSaved, 
   };
 
   const handleDelete = async () => {
-    if (!existing || !window.confirm('Delete your review of this course?')) return;
+    if (!existing || !window.confirm(t('reviews.form.confirmDelete'))) return;
     setBusy(true);
     try {
       await reviewsApi.remove(existing.id);
@@ -97,15 +99,15 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ courseName, existing, onSaved, 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <p className="text-sm text-gray-600 dark:text-gray-400">
-        Your rating helps other students plan. Reviews are anonymous: others see your ratings and tip, never your name.
+        {t('reviews.form.intro')}
       </p>
 
-      <RatingInput id="difficulty" label="How difficult was it?" value={difficulty} labels={DIFFICULTY_LABELS} onChange={setDifficulty} />
-      <RatingInput id="workload" label="How much work was it?" value={workload} labels={WORKLOAD_LABELS} onChange={setWorkload} />
+      <RatingInput id="difficulty" label={t('reviews.form.howDifficult')} value={difficulty} labels={difficultyLabels(t)} onChange={setDifficulty} />
+      <RatingInput id="workload" label={t('reviews.form.howMuchWork')} value={workload} labels={workloadLabels(t)} onChange={setWorkload} />
 
       <div>
         <label htmlFor="tip" className="label flex justify-between">
-          <span>Tip for future students <span className="font-normal text-gray-400">(optional)</span></span>
+          <span>{t('reviews.form.tip')} <span className="font-normal text-gray-400">({t('common.optional')})</span></span>
           <span className={`text-xs font-normal ${tip.length > TIP_MAX - 50 ? 'text-amber-600' : 'text-gray-400'}`}>{tip.length}/{TIP_MAX}</span>
         </label>
         <textarea
@@ -114,10 +116,10 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ courseName, existing, onSaved, 
           maxLength={TIP_MAX}
           value={tip}
           onChange={(e) => setTip(e.target.value)}
-          placeholder="e.g. Start the project early, the last week is busy."
+          placeholder={t('reviews.form.tipPlaceholder')}
           className="input resize-none"
         />
-        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Keep it about the course. Tips can be reported by other students.</p>
+        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('reviews.form.tipHint')}</p>
       </div>
 
       {error && <p className="alert-error">{error}</p>}
@@ -125,14 +127,14 @@ const ReviewForm: React.FC<ReviewFormProps> = ({ courseName, existing, onSaved, 
       <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
         {existing ? (
           <button type="button" onClick={handleDelete} disabled={busy} className="btn btn-danger">
-            <Trash2 className="h-4 w-4" /> Delete
+            <Trash2 className="h-4 w-4" /> {t('common.delete')}
           </button>
         ) : <span />}
         <div className="flex gap-2">
-          <button type="button" onClick={onCancel} className="btn btn-secondary">Cancel</button>
+          <button type="button" onClick={onCancel} className="btn btn-secondary">{t('common.cancel')}</button>
           <button type="submit" disabled={busy} className="btn btn-primary">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            {existing ? 'Update review' : 'Save review'}
+            {existing ? t('reviews.form.update') : t('reviews.form.save')}
           </button>
         </div>
       </div>
