@@ -5,41 +5,31 @@ import asyncio
 from DB.connect import get_connect
 import bcrypt
 
-async def get_classes():
+async def _fetch_all(query: str, *args) -> list[dict]:
+    """Runs a read query on its own connection and always closes it, also when the query fails."""
     conn = await get_connect()
-    data = await conn.fetch("SELECT * FROM classes")
-    data = [dict(d) for d in data]
-    return data
+    try:
+        return [dict(row) for row in await conn.fetch(query, *args)]
+    finally:
+        await conn.close()
+
+
+async def get_classes():
+    return await _fetch_all("SELECT * FROM classes")
+
 
 async def get_course_plan(classID):
-    conn = await get_connect()
-    q = """
-        SELECT * FROM courses WHERE class_id=$1
-    """
-    data = await conn.fetch(q,classID)
-    data = [dict(d) for d in data]
-    return data
+    return await _fetch_all("SELECT * FROM courses WHERE class_id = $1", classID)
+
 
 async def get_class_info(classID):
-    conn = await get_connect()
-    q = """
-        SELECT class_id,start_date,total_ects,duration 
-        FROM classes
-        WHERE class_id=$1
-    """
-    data = await conn.fetch(q,classID)
-    data = [dict(d) for d in data]
-    return data
+    return await _fetch_all(
+        "SELECT class_id, start_date, total_ects, duration FROM classes WHERE class_id = $1", classID)
+
 
 async def get_info(course_id):
-    conn = await get_connect()
-    q = """
-    SELECT * FROM details
-    WHERE course_id = $1
-    """
-    data = await conn.fetch(q,course_id)
-    data = [dict(d) for d in data]
-    return data
+    return await _fetch_all("SELECT * FROM details WHERE course_id = $1", course_id)
+
 
 async def create_user(user_data):
     conn = await get_connect()

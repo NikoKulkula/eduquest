@@ -120,31 +120,33 @@ class CompletedCourse(BaseModel):
     credits: float
     completion_date: str
 
+# These are async and await the queries: as plain functions with asyncio.run() each call
+# started a new event loop in a worker thread
 @app.get("/classes")
-def read_root():
+async def read_root():
     logger.debug("Fetching all classes")
-    data = asyncio.run(get_classes())
+    data = await get_classes()
     logger.debug(f"Retrieved {len(data)} classes")
     return data
 
 @app.get("/{classID}")
-def read_smth(classID: str):
+async def read_smth(classID: str):
     logger.debug(f"Fetching courses for class: {classID}")
-    data = asyncio.run(get_course_plan(classID))
+    data = await get_course_plan(classID)
     logger.debug(f"Retrieved {len(data)} courses for class {classID}")
     return data
 
 @app.get("/{classID}/info")
-def read_class_info(classID: str):
+async def read_class_info(classID: str):
     logger.debug(f"Fetching info for class: {classID}")
-    data = asyncio.run(get_class_info(classID))
+    data = await get_class_info(classID)
     logger.debug(f"Retrieved class info: {data}")
     return data
 
 @app.get("/info/{course_id}/")
-def read_course_info(course_id: str):
+async def read_course_info(course_id: str):
     logger.debug(f"Fetching info for course: {course_id}")
-    data = asyncio.run(get_info(course_id))
+    data = await get_info(course_id)
     logger.debug(f"Retrieved course info: {data}")
     return data
 @app.post("/auth/register", dependencies=[Depends(limit_auth)])
