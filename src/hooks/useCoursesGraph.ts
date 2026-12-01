@@ -12,8 +12,8 @@ const HEADER_HEIGHT = 90;   // space under the column header
 
 /** "Period 3", "Periods 14–23" or "Periods 1, 3": consecutive runs become ranges. */
 const formatPeriods = (periods: number[], t: Translator['t']): string => {
-  if (!periods?.length) return t('curriculum.noPeriod');
-  const sorted = [...new Set(periods)].sort((a, b) => a - b);
+  const sorted = [...new Set(periods ?? [])].filter((p) => p > 0).sort((a, b) => a - b);
+  if (!sorted.length) return t('curriculum.noPeriod');
   const parts: string[] = [];
   for (let i = 0; i < sorted.length; i++) {
     let j = i;
@@ -88,7 +88,7 @@ export const useCoursesGraph = ({
     // Sort periods
     const sortedPeriods = Object.keys(coursesByPeriod)
       .map(Number)
-      .sort((a, b) => a - b);
+      .sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b));   // unscheduled (0) last
 
     sortedPeriods.forEach((period, column) => {
       const periodCourses = [...coursesByPeriod[period]].sort((a, b) => a.name.localeCompare(b.name));
@@ -98,7 +98,7 @@ export const useCoursesGraph = ({
         id: `period-${period}`,
         type: 'term',
         position: { x: column * COLUMN_SPACING, y: 0 },
-        data: { label: t('curriculum.periodLabel', { n: period }), credits, count: periodCourses.length },
+        data: { label: period === 0 ? t('curriculum.noPeriod') : t('curriculum.periodLabel', { n: period }), credits, count: periodCourses.length },
         draggable: false,
         selectable: false,
       });

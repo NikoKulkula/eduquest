@@ -55,6 +55,10 @@ electives_limiter = RateLimiter(
     max_requests=int(os.getenv('ELECTIVES_RATE_LIMIT', '60')),
     window_seconds=float(os.getenv('ELECTIVES_RATE_WINDOW_SECONDS', '600')),
 )
+curriculum_limiter = RateLimiter(
+    max_requests=int(os.getenv('CURRICULUM_RATE_LIMIT', '10')),
+    window_seconds=float(os.getenv('CURRICULUM_RATE_WINDOW_SECONDS', '3600')),
+)
 review_limiter = RateLimiter(
     max_requests=int(os.getenv('REVIEW_RATE_LIMIT', '30')),
     window_seconds=float(os.getenv('REVIEW_RATE_WINDOW_SECONDS', '600')),
@@ -82,4 +86,10 @@ def limit_reviews(current_user_id: int = Depends(get_current_user_id)) -> int:
 def limit_electives(current_user_id: int = Depends(get_current_user_id)) -> int:
     """Per logged-in user: course detail lookups go to Opintopolku when not cached."""
     electives_limiter.hit(f'user:{current_user_id}')
+    return current_user_id
+
+
+def limit_curriculum(current_user_id: int = Depends(get_current_user_id)) -> int:
+    """Per logged-in user: curriculum uploads rewrite a whole class plan, so only a few an hour."""
+    curriculum_limiter.hit(f'user:{current_user_id}')
     return current_user_id

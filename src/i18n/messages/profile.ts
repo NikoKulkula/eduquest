@@ -13,6 +13,19 @@ export const en = {
   'profile.helpBefore': 'Create a share link in',
   'profile.helpAfter': 'and paste it here. Your completed courses then earn XP on the Character page.',
   'profile.saveChanges': 'Save changes',
+  'profile.curriculum.title': 'Curriculum',
+  'profile.curriculum.intro':
+    'EduQuest can’t fetch curricula from the study guide automatically, so import yours here. It is saved for your whole class.',
+  'profile.curriculum.step1': 'Open the KAMK study guide and find your class’s curriculum (Tunnus: {classId}).',
+  'profile.curriculum.step2': 'Save the page in your browser: Ctrl+S (⌘+S on a Mac), as “Webpage, HTML only”.',
+  'profile.curriculum.step3': 'Choose the saved file below.',
+  'profile.curriculum.openGuide': 'Open the study guide',
+  'profile.curriculum.choose': 'Choose saved page',
+  'profile.curriculum.uploading': 'Importing…',
+  'profile.curriculum.done': 'Curriculum {classId} imported: {courses}, {credits} cr. Your class now sees it on the Studies page.',
+  'profile.curriculum.doneNoCredits': 'Curriculum {classId} imported: {courses}. Your class now sees it on the Studies page.',
+  'profile.curriculum.view': 'View your studies',
+  'profile.curriculum.failed': 'Could not import the curriculum.',
 } as const;
 
 export const fi: Messages<typeof en> = {
@@ -28,4 +41,17 @@ export const fi: Messages<typeof en> = {
   'profile.helpBefore': 'Luo jakolinkki',
   'profile.helpAfter': '-palvelussa ja liitä se tähän. Suoritetut kurssisi kerryttävät sitten XP:tä Hahmo-sivulla.',
   'profile.saveChanges': 'Tallenna muutokset',
+  'profile.curriculum.title': 'Opetussuunnitelma',
+  'profile.curriculum.intro':
+    'EduQuest ei voi hakea opetussuunnitelmia opinto-oppaasta automaattisesti, joten tuo omasi tässä. Se tallentuu koko ryhmällesi.',
+  'profile.curriculum.step1': 'Avaa KAMKin opinto-opas ja etsi ryhmäsi opetussuunnitelma (Tunnus: {classId}).',
+  'profile.curriculum.step2': 'Tallenna sivu selaimella: Ctrl+S (Macilla ⌘+S), muodossa ”Verkkosivu, vain HTML”.',
+  'profile.curriculum.step3': 'Valitse tallennettu tiedosto alta.',
+  'profile.curriculum.openGuide': 'Avaa opinto-opas',
+  'profile.curriculum.choose': 'Valitse tallennettu sivu',
+  'profile.curriculum.uploading': 'Tuodaan…',
+  'profile.curriculum.done': 'Opetussuunnitelma {classId} tuotu: {courses}, {credits} op. Ryhmäsi näkee sen nyt Opinnot-sivulla.',
+  'profile.curriculum.doneNoCredits': 'Opetussuunnitelma {classId} tuotu: {courses}. Ryhmäsi näkee sen nyt Opinnot-sivulla.',
+  'profile.curriculum.view': 'Katso opintosi',
+  'profile.curriculum.failed': 'Opetussuunnitelmaa ei voitu tuoda.',
 };

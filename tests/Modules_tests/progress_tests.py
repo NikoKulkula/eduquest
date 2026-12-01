@@ -99,3 +99,24 @@ def test_guess_start_from_the_class_code():
     assert guess_start('TTV22SAI') == date(2022, 8, 1)
     assert guess_start('TTK26K') == date(2026, 1, 1)
     assert guess_start('weird') is None and guess_start(None) is None
+
+
+
+def test_optional_curriculum_courses_count_as_electives():
+    curriculum = CURRICULUM + [
+        {'course_id': 'E1', 'name': 'ICT-alan johtaminen', 'ects': '3', 'periods': [0], 'href': None, 'optional': True},
+        {'course_id': 'E2', 'name': 'Power BI -perusteet', 'ects': '3', 'periods': [0], 'href': None, 'optional': True},
+    ]
+    p = compute_progress(CLASS, curriculum, [done('ICT-alan johtaminen', 3)], date(2026, 2, 1))
+    # Only the required courses are 'still to do'; the optional ones aren't listed
+    assert p['curriculum']['total_count'] == 4 and p['curriculum']['planned_credits'] == 28
+    assert {c['name'] for c in p['curriculum']['remaining']} == {c['name'] for c in CURRICULUM}
+    # 210 - 28 required = 182 elective credits, and the completed optional course counts toward them
+    assert p['electives'] == {'required': 182, 'earned': 3, 'remaining': 179}
+
+
+def test_unscheduled_courses_are_listed_last():
+    curriculum = [{'course_id': 'X', 'name': 'Aaa', 'ects': '5', 'periods': [0], 'href': None},
+                  {'course_id': 'Y', 'name': 'Bbb', 'ects': '5', 'periods': [3], 'href': None}]
+    p = compute_progress(CLASS, curriculum, [done('x', 1)], date(2026, 2, 1))
+    assert [c['name'] for c in p['curriculum']['remaining']] == ['Bbb', 'Aaa']
