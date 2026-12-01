@@ -48,6 +48,8 @@ erDiagram
         text class_id "free text"
         text course_link "Koski share link"
         numeric daily_budget_goal
+        smallint degree_credits "when the class is unknown"
+        date study_start
         timestamptz last_login
     }
     completed_courses {
@@ -135,6 +137,7 @@ the same file at once. Set `DB_MIGRATE=0` to turn this off.
 | `004_daily_budget_goal.sql` | Daily spending goal on `users` |
 | `005_course_link_category.sql` | Koski share links with a category part |
 | `006_course_reviews.sql` | Course reviews and reports |
+| `007_degree_settings.sql` | Degree size and start of studies on `users`, for graduation progress |
 
 To see what has been applied:
 

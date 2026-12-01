@@ -23,6 +23,7 @@ from API.budget import router as budget_router
 from API.assistant import router as assistant_router
 from API.reviews import router as reviews_router
 from API.electives import router as electives_router
+from API.progress import router as progress_router
 # INFO by default; DEBUG only when explicitly asked for (LOG_LEVEL=DEBUG in .env)
 logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO').upper())
 # urllib3 logs full request URLs at DEBUG, which would include Koski share links
@@ -67,6 +68,7 @@ app.include_router(budget_router)
 app.include_router(assistant_router)
 app.include_router(reviews_router)
 app.include_router(electives_router)
+app.include_router(progress_router)
 
 class LoginData(BaseModel):
     email: str

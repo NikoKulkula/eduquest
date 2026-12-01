@@ -14,6 +14,7 @@ import * as common from './messages/common';
 import * as nav from './messages/nav';
 import * as home from './messages/home';
 import * as auth from './messages/auth';
+import * as progress from './messages/progress';
 import * as curriculum from './messages/curriculum';
 import * as reviews from './messages/reviews';
 import * as electives from './messages/electives';
@@ -31,11 +32,11 @@ export const LANGUAGES: { id: Lang; label: string }[] = [
 ];
 
 const en = {
-  ...common.en, ...nav.en, ...home.en, ...auth.en, ...curriculum.en, ...reviews.en,
+  ...common.en, ...nav.en, ...home.en, ...auth.en, ...progress.en, ...curriculum.en, ...reviews.en,
   ...electives.en, ...calendar.en, ...budget.en, ...character.en, ...assistant.en, ...profile.en, ...errors.en,
 };
 const fi: Record<MessageKey, string> = {
-  ...common.fi, ...nav.fi, ...home.fi, ...auth.fi, ...curriculum.fi, ...reviews.fi,
+  ...common.fi, ...nav.fi, ...home.fi, ...auth.fi, ...progress.fi, ...curriculum.fi, ...reviews.fi,
   ...electives.fi, ...calendar.fi, ...budget.fi, ...character.fi, ...assistant.fi, ...profile.fi, ...errors.fi,
 };
 
