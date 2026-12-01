@@ -11,20 +11,24 @@ EduQuest is a study companion that turns a degree into an RPG-style progression.
 
 <table>
   <tr>
+    <td width="50%"><img src="docs/screenshots/curriculum.png" alt="Your studies page with graduation progress"><br><b>Your studies</b>: credits, schedule, estimated graduation and the courses still to do</td>
     <td width="50%"><img src="docs/screenshots/character.png" alt="Character page with level, XP and skill trees"><br><b>Character</b>: credits turn into XP, levels and skills</td>
-    <td width="50%"><img src="docs/screenshots/reviews.png" alt="Course reviews page"><br><b>Course reviews</b>: ratings and tips from students who completed the course</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/curriculum.png" alt="Curriculum map with student ratings"><br><b>Curriculum map</b>: courses by period, completed ones in green</td>
+    <td><img src="docs/screenshots/reviews.png" alt="Course reviews page"><br><b>Course reviews</b>: ratings and tips from students who completed the course</td>
+    <td><img src="docs/screenshots/electives.png" alt="Find electives tab with filters"><br><b>Find electives</b>: online courses from Opintopolku and mooc.fi, filtered by field and credits</td>
+  </tr>
+  <tr>
     <td><img src="docs/screenshots/budget.png" alt="Budget tracker with daily spending chart"><br><b>Budget</b>: receipts and daily spending against a goal</td>
+    <td><img src="docs/screenshots/calendar.png" alt="Calendar in dark mode"><br><b>Calendar</b> (dark mode): deadlines, exams and notes</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/calendar.png" alt="Calendar in dark mode"><br><b>Calendar</b> (dark mode): deadlines, exams and notes</td>
     <td><img src="docs/screenshots/assistant.png" alt="AI assistant chat in dark mode"><br><b>AI assistant</b> (dark mode): study questions answered by a local model</td>
+    <td><img src="docs/screenshots/finnish.png" alt="Home page in Finnish"><br><b>Suomeksi</b>: the whole interface in Finnish and English</td>
   </tr>
 </table>
 
-The screenshots use made-up sample data.
+The student data in the screenshots is made up; the electives are real public courses from Opintopolku and mooc.fi.
 
 ## Features
 
@@ -39,7 +43,7 @@ The screenshots use made-up sample data.
 | Find electives | Done | Online, distance and self-paced university courses from Opintopolku's open data and mooc.fi, filtered by field of study (remembered per browser), credits and teaching method, with a "quick credits" order and EduQuest students' ratings where they exist |
 | Graduation progress | Done | Credits compared to the degree total, whether the student is on schedule, an estimated graduation date at their pace, the curriculum courses still to do and the elective credits left. Students whose class isn't in EduQuest enter their degree size and start themselves |
 | Finnish and English | Done | The whole interface in both languages; the first visit follows the browser's language and the choice is remembered. A missing translation fails the TypeScript check |
-| Curriculum map | Partial | Shows a class's courses by period with student ratings on each course; for a class without a course plan it shows the student's own completed courses by semester (see [Data sources](#data-sources)) |
+| Curriculum map | Done | Shows a class's courses by period with student ratings on each course. A student imports their class's curriculum by uploading the study guide page they saved in their browser (Profile page); until then the map shows their own completed courses by semester (see [Data sources](#data-sources)) |
 | Skill tree | Partial | Skills unlock from the total credits only; linking skills to specific courses is planned |
 | Course reviews | Done | Students rate the difficulty and workload of courses they have completed (verified from Koski) and leave anonymous tips. A Reviews page lists every reviewed course with search and sorting, plus the student's own courses waiting for a review; tips can be reported and are hidden after three reports |
 
@@ -72,7 +76,7 @@ A photo of a receipt is turned into an editable draft in about one second on a r
 
 ### Testing
 
-The backend has 173 test functions (270 test cases) covering the API, authorisation, validation, rate limits, safe error messages, course reviews and their moderation, the Opintopolku and mooc.fi course lists, their caching and request limits, graduation progress, the database migration runner, the AI assistant's topic check and calendar suggestions, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
+The backend has 200 test functions (308 test cases) covering the API, authorisation, validation, rate limits, safe error messages, course reviews and their moderation, the Opintopolku and mooc.fi course lists, their caching and request limits, graduation progress, the curriculum page import, the database migration runner, the AI assistant's topic check and calendar suggestions, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
 
 ### AI assistant evaluation
 
@@ -222,7 +226,7 @@ eduquest/
 - **Electives** come from Opintopolku's open external course offering API, which OPH allows third-party services to use. The server fetches the online, distance and self-paced course lists, tags each course with its field of education, caches the lists for six hours and serves searches from the cache, so students' searches don't each reach Opintopolku.
 - **mooc.fi courses** come from the public GraphQL API behind mooc.fi's own course page (University of Helsinki). It is not documented for other services, so EduQuest asks only for public catalogue fields, once a day, and links every course back to mooc.fi.
 - **Being a good neighbour:** both course lists are saved to a Docker volume, so restarting the API doesn't fetch them again; after a failed fetch nothing is retried for 15 minutes; and requests during a refresh are spaced out. In normal use that is about 40 requests to Opintopolku every six hours and one request to mooc.fi a day, however many students search.
-- **Course plans** are loaded from `src/DB/seed_courseplans.json`. Course data is only collected from sources that allow automated access.
+- **Course plans** come from `src/DB/seed_courseplans.json` and from students: a student saves their class's curriculum page from the KAMK study guide in their own browser and uploads it on the Profile page. EduQuest doesn't fetch the study guide itself, because it shows a browser check to automated clients; course data is only collected automatically from sources that allow it.
 
 ## Roadmap
 

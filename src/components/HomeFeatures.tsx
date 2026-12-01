@@ -44,7 +44,7 @@ const CharacterPreview = () => {
   </div>
   {/* Extra stats only where the wide card has room */}
   <div className="hidden shrink-0 flex-col gap-2 sm:flex">
-    {[['57', 'ECTS'], ['12', t('home.features.courses')]].map(([value, label]) => (
+    {[['57', t('home.features.ects')], ['12', t('home.features.courses')]].map(([value, label]) => (
       <div key={label} className="w-24 rounded-xl bg-white/80 px-3 py-2 dark:bg-gray-800">
         <p className="font-display text-xl font-bold leading-tight text-gray-900 dark:text-white">{value}</p>
         <p className="text-[11px] text-gray-500 dark:text-gray-400">{label}</p>
