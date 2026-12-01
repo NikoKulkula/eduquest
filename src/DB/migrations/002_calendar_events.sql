@@ -1,6 +1,6 @@
 -- Calendar MVP: users' own tasks and notes.
--- New databases get this from courseplan_schema.sql; run this once on older ones:
---   docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < src/DB/migrations/002_calendar_events.sql
+-- New databases get this from courseplan_schema.sql; the API applies it to older ones
+-- when it starts (src/modules/migrations.py).
 CREATE TABLE IF NOT EXISTS calendar_events (
     id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

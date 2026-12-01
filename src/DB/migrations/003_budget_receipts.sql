@@ -1,7 +1,7 @@
 -- Budget: receipts and their line items.
 -- Money is NUMERIC(10,2), never float (0.1 + 0.2 != 0.3 in floating point).
--- New databases get this from courseplan_schema.sql; run this once on older ones:
---   docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < src/DB/migrations/003_budget_receipts.sql
+-- New databases get this from courseplan_schema.sql; the API applies it to older ones
+-- when it starts (src/modules/migrations.py).
 CREATE TABLE IF NOT EXISTS receipts (
     id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

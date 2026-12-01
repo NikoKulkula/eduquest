@@ -31,10 +31,15 @@ logger = logging.getLogger(__name__)
 from contextlib import asynccontextmanager
 
 from API.assistant import warm_up_model
+from modules.migrations import migrate_on_startup
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Bring the database schema up to date before serving requests. A failing migration
+    # stops the start-up, so the API never runs against a half-upgraded schema.
+    if os.getenv('DB_MIGRATE', '1') == '1':
+        await migrate_on_startup()
     # Load the language model in the background so the API is ready at once
     task = asyncio.create_task(warm_up_model())
     # Load the elective course lists in the background too. A list saved on disk is reused,

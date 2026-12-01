@@ -120,8 +120,12 @@ and the same course can appear in several class plans.
 
 ## Migrations
 
-New databases get the current schema from `courseplan_schema.sql`. A database created with an
-older version is upgraded by running the missing files from `migrations/` in order:
+New databases get the current schema from `courseplan_schema.sql`. Databases created with an
+older version are upgraded automatically: when the API starts, `src/modules/migrations.py` runs
+every file in `migrations/` that isn't yet recorded in the `schema_migrations` table, in file-name
+order. Each file runs in a transaction and is recorded only if it succeeds. If one fails, the API
+does not start, and the log names the file. An advisory lock keeps two API processes from running
+the same file at once. Set `DB_MIGRATE=0` to turn this off.
 
 | File | Change |
 |---|---|
@@ -132,10 +136,17 @@ older version is upgraded by running the missing files from `migrations/` in ord
 | `005_course_link_category.sql` | Koski share links with a category part |
 | `006_course_reviews.sql` | Course reviews and reports |
 
+To see what has been applied:
+
 ```bash
-docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < src/DB/migrations/006_course_reviews.sql
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT * FROM schema_migrations"'
 ```
 
-Every migration can be run more than once without harm. When you change the schema, update
-both `courseplan_schema.sql` and add a new numbered migration, so new and existing databases
-end up the same.
+### Adding a migration
+
+1. Change `courseplan_schema.sql`, so new databases get the change.
+2. Add the same change as the next numbered file, for example `007_something.sql`.
+3. Write it so it can run more than once (`IF NOT EXISTS`, `IF EXISTS`). New databases
+   already have the change from the schema and still run every file once. A test checks this
+   for `CREATE TABLE`, `CREATE INDEX`, `ADD COLUMN` and `DROP CONSTRAINT`.
+4. Restart the API (`docker compose restart fastapi`); the log shows `Applied database migration 007_something.sql`.
