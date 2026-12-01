@@ -33,10 +33,12 @@ The screenshots use made-up sample data.
 | Accounts | Done | Registration and login with JWT authentication, rate limiting and input validation |
 | Study records | Done | Completed courses are imported from the Finnish national register (Koski / Opintopolku) using the student's own share link |
 | Character progression | Done | Credits earn experience, levels, titles and achievements |
-| Calendar | Done | Personal tasks and notes (deadlines, exams, assignments) stored per user |
+| Calendar | Done | Personal tasks and notes (deadlines, exams, assignments) stored per user; entries can be edited, moved and deleted |
 | Budget tracker | Done | Receipts with line items, a daily spending chart, a personal daily goal and receipt scanning from a photo |
-| AI assistant | Done | Study questions answered by a local language model (Ollama, Gemma 3 4B on the GPU) through the API, with a topic check that keeps it on EduQuest |
+| AI assistant | Done | Study questions answered by a local language model (Ollama, Gemma 3 4B on the GPU) through the API, with a topic check that keeps it on EduQuest. It suggests adding, moving and deleting calendar entries; nothing changes until the student confirms |
 | Find electives | Done | Online, distance and self-paced university courses from Opintopolku's open data and mooc.fi, filtered by field of study (remembered per browser), credits and teaching method, with a "quick credits" order and EduQuest students' ratings where they exist |
+| Graduation progress | Done | Credits compared to the degree total, whether the student is on schedule, an estimated graduation date at their pace, the curriculum courses still to do and the elective credits left. Students whose class isn't in EduQuest enter their degree size and start themselves |
+| Finnish and English | Done | The whole interface in both languages; the first visit follows the browser's language and the choice is remembered. A missing translation fails the TypeScript check |
 | Curriculum map | Partial | Shows a class's courses by period with student ratings on each course; for a class without a course plan it shows the student's own completed courses by semester (see [Data sources](#data-sources)) |
 | Skill tree | Partial | Skills unlock from the total credits only; linking skills to specific courses is planned |
 | Course reviews | Done | Students rate the difficulty and workload of courses they have completed (verified from Koski) and leave anonymous tips. A Reviews page lists every reviewed course with search and sorting, plus the student's own courses waiting for a review; tips can be reported and are hidden after three reports |
@@ -70,7 +72,7 @@ A photo of a receipt is turned into an editable draft in about one second on a r
 
 ### Testing
 
-The backend has 139 test functions (221 test cases) covering the API, authorisation, validation, rate limits, safe error messages, course reviews and their moderation, the Opintopolku and mooc.fi course lists, their caching and request limits, the AI assistant's topic check, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
+The backend has 173 test functions (270 test cases) covering the API, authorisation, validation, rate limits, safe error messages, course reviews and their moderation, the Opintopolku and mooc.fi course lists, their caching and request limits, graduation progress, the database migration runner, the AI assistant's topic check and calendar suggestions, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker. GitHub Actions runs the tests, ESLint and the production build on every push.
 
 ### AI assistant evaluation
 
@@ -157,13 +159,13 @@ The script starts the containers, waits for them to be ready and loads example c
 
 ### Updating an existing database
 
-New databases get the full schema automatically. A database created with an older version is upgraded by running the SQL files in `src/DB/migrations/` in order, for example:
-
-```bash
-docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < src/DB/migrations/006_course_reviews.sql
-```
+Nothing to do: new databases get the full schema, and the API applies any missing changes from `src/DB/migrations/` to older databases when it starts. See [src/DB/README.md](src/DB/README.md#migrations) for how it works and how to add a migration.
 
 ## Development
+
+**Texts in the interface** are never written straight into components. Add the English text to the right file in `src/i18n/messages/` (`en`) and the Finnish one next to it (`fi`), then use it with `const { t } = useT()` and `t('area.key')`. A key that is missing from either language fails `npx tsc`. Error messages from the API are translated through `src/i18n/messages/errors.ts`: when the API gets a new user-facing message, add it there too.
+
+**Database changes** go into `courseplan_schema.sql` and a new numbered file in `src/DB/migrations/`; the API applies it when it starts. See [src/DB/README.md](src/DB/README.md#adding-a-migration).
 
 Backend tests (no Docker needed):
 
@@ -196,13 +198,14 @@ See [evals/README.md](evals/README.md) for how the cases work and how to add one
 ```
 eduquest/
 ├── src/
-│   ├── API/              FastAPI app, auth, rate limiting, calendar, budget and review routes
-│   ├── modules/          Database access, Koski import, reviews, receipt OCR and image storage
+│   ├── API/              FastAPI app, auth, rate limiting, calendar, budget, review, electives and progress routes
+│   ├── modules/          Database access and migrations, Koski import, reviews, progress, receipt OCR, course lists
 │   ├── DB/               Schema, migrations, connection and seed data (see its README)
 │   ├── webscrapers/      Course data scripts (see its README)
 │   ├── components/       React components by feature
 │   ├── pages/            Page-level React components
 │   ├── services/         API clients
+│   ├── i18n/             Finnish and English texts, one file per area in messages/
 │   └── store/            Zustand stores
 ├── tests/                pytest suites for the API and modules
 ├── evals/                AI assistant evaluation (see its README)
