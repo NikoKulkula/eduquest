@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Event } from './types';
-import { Calendar, FileText, CheckCircle2, Circle, Trash2 } from 'lucide-react';
+import { Calendar, FileText, CheckCircle2, Circle, Pencil, Trash2 } from 'lucide-react';
+import EventForm from './EventForm';
 import { useCalendar } from './CalendarContext';
 import { EVENT_TYPE_LABELS, getEventColor } from './utils/eventUtils';
 import { useT } from '../../i18n';
@@ -14,6 +15,7 @@ interface EventDetailsProps {
 const EventDetails: React.FC<EventDetailsProps> = ({ event, onClose }) => {
   const { toggleEventCompletion, deleteEvent } = useCalendar();
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   const { t, locale } = useT();
 
   const handleToggle = async () => {
@@ -38,6 +40,10 @@ const EventDetails: React.FC<EventDetailsProps> = ({ event, onClose }) => {
     }
   };
 
+  if (editing) {
+    return <EventForm event={event} onClose={() => setEditing(false)} />;
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -61,10 +67,16 @@ const EventDetails: React.FC<EventDetailsProps> = ({ event, onClose }) => {
       )}
 
       <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
-        <button onClick={handleDelete} disabled={busy} className="btn btn-danger">
-          <Trash2 className="h-4 w-4" />
-          {t('common.delete')}
-        </button>
+        <div className="flex gap-2">
+          <button onClick={handleDelete} disabled={busy} className="btn btn-danger">
+            <Trash2 className="h-4 w-4" />
+            {t('common.delete')}
+          </button>
+          <button onClick={() => setEditing(true)} disabled={busy} className="btn btn-secondary">
+            <Pencil className="h-4 w-4" />
+            {t('common.edit')}
+          </button>
+        </div>
         <button
           onClick={handleToggle}
           disabled={busy}

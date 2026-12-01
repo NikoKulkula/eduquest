@@ -56,7 +56,18 @@ export const useAIStore = create<AIState>()(persist((set, get) => ({
         content: response.data.response,
       };
       const suggested = response.data.proposed_event;
-      if (suggested) {
+      const change = response.data.proposed_change;
+      if (change) {
+        assistantMessage.proposal = {
+          action: change.action,
+          eventId: String(change.event_id),
+          title: change.title,
+          date: change.event_date,
+          newDate: change.new_date ?? undefined,
+          type: 'other',
+          status: 'pending',
+        };
+      } else if (suggested) {
         assistantMessage.proposal = {
           title: suggested.title,
           date: suggested.event_date,
@@ -98,7 +109,16 @@ export const useAIStore = create<AIState>()(persist((set, get) => ({
     if (!proposal || proposal.status === 'saving' || proposal.status === 'saved') return;
     set((state) => ({ messages: withStatus(state.messages, index, 'saving') }));
     try {
-      await calendarApi.create({ name: proposal.title, date: fromDateKey(proposal.date), type: proposal.type });
+      if (proposal.action === 'delete' && proposal.eventId) {
+        await calendarApi.remove(proposal.eventId);
+      } else if (proposal.action === 'move' && proposal.eventId && proposal.newDate) {
+        // The latest saved version, so only the date changes (the API checks it is the user's own entry)
+        const current = (await calendarApi.list()).find((e) => e.id === proposal.eventId);
+        if (!current) throw new Error('Event not found');
+        await calendarApi.update({ ...current, date: fromDateKey(proposal.newDate) });
+      } else {
+        await calendarApi.create({ name: proposal.title, date: fromDateKey(proposal.date), type: proposal.type });
+      }
       set((state) => ({ messages: withStatus(state.messages, index, 'saved') }));
       window.dispatchEvent(new Event('calendar-changed')); // an open calendar reloads
     } catch {

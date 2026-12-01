@@ -14,8 +14,13 @@ export interface Message {
 }
 
 export interface Proposal {
+  /** What confirming does: add a new entry (default), or move or delete an existing one */
+  action?: 'add' | 'move' | 'delete';
+  /** The existing entry to move or delete */
+  eventId?: string;
   title: string;
-  date: string; // 'YYYY-MM-DD'
+  date: string; // 'YYYY-MM-DD'; for a move, the current date
+  newDate?: string; // for a move
   type: EventType;
   status: 'pending' | 'saving' | 'saved' | 'cancelled' | 'failed';
 }

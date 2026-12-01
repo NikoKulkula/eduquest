@@ -14,6 +14,30 @@ MAX_CURRICULUM = 60
 MAX_EVENTS = 20
 
 
+# Entries the assistant can suggest moving or deleting: recent past and the coming months
+CHANGE_WINDOW_PAST = 14
+CHANGE_WINDOW_FUTURE = 120
+MAX_CHANGE_EVENTS = 40
+
+
+async def load_calendar_events(user_id: int, today: date) -> list[dict]:
+    """The student's own entries around today, nearest first, with ids for a change suggestion."""
+    conn = await get_connect()
+    try:
+        rows = await conn.fetch(
+            """
+            SELECT id, title, event_date, event_type FROM calendar_events
+            WHERE user_id = $1 AND event_date BETWEEN $2 AND $3
+            ORDER BY abs(event_date - $4::date), event_date LIMIT $5
+            """,
+            user_id, today - timedelta(days=CHANGE_WINDOW_PAST), today + timedelta(days=CHANGE_WINDOW_FUTURE),
+            today, MAX_CHANGE_EVENTS,
+        )
+    finally:
+        await conn.close()
+    return [dict(r) for r in rows]
+
+
 async def load_student_context(user_id: int, today: date | None = None) -> dict:
     today = today or date.today()
     conn = await get_connect()

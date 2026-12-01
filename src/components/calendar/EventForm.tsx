@@ -10,12 +10,14 @@ import { apiErrorText } from '../../i18n/apiErrors';
 interface EventFormProps {
   onClose: () => void;
   initialDate?: Date;
+  /** Editing an existing entry instead of adding one */
+  event?: Event;
 }
 
-const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate }) => {
-  const { addEvent } = useCalendar();
+const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate, event }) => {
+  const { addEvent, editEvent } = useCalendar();
   const { t } = useT();
-  const [formData, setFormData] = useState<Partial<Event>>({
+  const [formData, setFormData] = useState<Partial<Event>>(event ? { ...event } : {
     date: initialDate || new Date(),
     type: 'other'
   });
@@ -30,12 +32,17 @@ const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate }) => {
     setSaving(true);
     setSaveError(null);
     try {
-      await addEvent({
+      const fields = {
         name: formData.name.trim(),
         date: formData.date,
         description: formData.description,
         type: formData.type ?? 'other',
-      });
+      };
+      if (event) {
+        await editEvent(event.id, { ...event, ...fields });
+      } else {
+        await addEvent(fields);
+      }
       onClose();
     } catch (err) {
       // Keep the form open with the user's input so nothing is lost
@@ -132,7 +139,7 @@ const EventForm: React.FC<EventFormProps> = ({ onClose, initialDate }) => {
           disabled={saving}
           className="btn btn-primary"
         >
-          {saving ? t('common.saving') : t('calendar.addEvent')}
+          {saving ? t('common.saving') : event ? t('common.save') : t('calendar.addEvent')}
         </button>
       </div>
     </form>

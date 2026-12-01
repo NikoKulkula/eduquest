@@ -96,8 +96,9 @@ upcoming deadlines or look at your spending." """
 
 # The real screens and buttons, so the model never invents features
 APP_GUIDE = """How EduQuest works (describe only these; if something isn't listed, it doesn't exist):
-- Calendar page: 'Add Event' button; each task has a title, date, type (deadline, exam, \
-assignment, note, other) and description. Click a task to mark it complete or delete it.
+- Calendar page: 'Add event' button; each task has a title, date, type (deadline, exam, \
+assignment, note, other) and description. Click a task to edit it (also to move it to another \
+day), mark it complete or delete it.
 - Budget page: 'Take photo' (opens the phone camera) or 'Upload receipt' reads a receipt \
 automatically; the student then checks the lines next to the photo and presses 'Save receipt'. \
 'Add manually' enters a receipt by hand. 'Set daily goal' sets a daily spending goal shown as a \
@@ -105,9 +106,10 @@ red line on the chart.
 - Profile page: add the Koski share link from Oma Opintopolku to import completed courses.
 - Character page: level, title and achievements grow from earned credits (20 XP per ECTS).
 - Curriculum page: the class's courses by study period.
-You cannot add, change or delete anything yourself. Never say that you have saved or booked \
-something. A new calendar entry is saved only when the student presses 'Add to calendar' under \
-a suggestion; they get one by asking, for example "add lunch tomorrow at 12"."""
+You cannot add, change or delete anything yourself. Never say that you have saved, booked, \
+moved or deleted something. Calendar changes happen only when the student confirms a suggestion \
+with the button under it; they get one by asking, for example "add lunch tomorrow at 12", \
+"move the lunch to Friday" or "delete the exam on Friday"."""
 
 # Example exchanges shown to the model before the real conversation (few-shot).
 # Small models follow examples much more reliably than rules alone.
@@ -195,7 +197,7 @@ def build_messages(ctx: dict, history: list[ChatMessage], message: str) -> list[
 # time. Classifying first is an easy task even for a small model, and out-of-scope
 # requests then get a fixed reply from code: the model never gets to write one.
 
-TOPICS = ['in_scope', 'add_event', 'wellbeing', 'homework', 'programming', 'off_topic']
+TOPICS = ['in_scope', 'add_event', 'change_event', 'wellbeing', 'homework', 'programming', 'off_topic']
 BLOCKED = {'homework', 'programming', 'off_topic'}
 
 REFUSALS = {
@@ -224,6 +226,8 @@ with a calendar, a budget tracker, course progress and career guidance.
 topic:
 - add_event: asks you to add, mark or book a new entry in their calendar (asking HOW to add \
 one is in_scope)
+- change_event: asks you to move, reschedule or delete an entry that is already in their \
+calendar, also when it refers to one mentioned earlier ("move it to tomorrow")
 - in_scope: the student's studies, courses, credits, study planning, schedules, exam \
 preparation, their calendar or budget, career and skills for jobs, what a field of study \
 or career is like (for example data analytics, software development, AI), which subjects \
@@ -242,6 +246,11 @@ okei, kerro lisää) belong to the same topic as the conversation they answer.
 Examples:
 "Add a deadline for Friday" -> add_event
 "Merkitse huomiseksi 12:00 lounas" -> add_event
+"Siirrä lounas huomiseksi" -> change_event
+"Anteeksi se olikin huomenna, voitko siirtää sen" -> change_event
+"Poista perjantain tentti" -> change_event
+"Delete the exam on Friday" -> change_event
+"How do I delete an event?" -> in_scope
 "How do I add an event?" -> in_scope
 "How do I scan a receipt?" -> in_scope
 "What skills do I need to become a data analyst?" -> in_scope
@@ -355,16 +364,38 @@ RELATIVE_DAYS = [
 TIME_PATTERN = re.compile(r'\b(?:klo|kello|at)\s*(\d{1,2})(?:[:.](\d{2}))?\b|\b(\d{1,2}):(\d{2})\b')
 
 PROPOSAL_REPLIES = {
-    'en': "Suggested calendar entry: **{title}** on {date}. Nothing is saved yet: press "
-          "'Add to calendar' below if it is correct.",
-    'fi': "Ehdotus kalenteriin: **{title}**, {date}. Mitään ei ole vielä tallennettu: paina alta "
-          "'Add to calendar', jos tiedot ovat oikein.",
+    'en': "Suggested calendar entry: **{title}** on {date}. Nothing is saved yet: confirm with "
+          "the button below if it is correct.",
+    'fi': "Ehdotus kalenteriin: **{title}**, {date}. Mitään ei ole vielä tallennettu: vahvista "
+          "alla olevalla napilla, jos tiedot ovat oikein.",
 }
 UNCLEAR_REPLIES = {
     'en': "I couldn't work out what to add. Tell me the title and the day, for example "
-          "\"add lunch tomorrow at 12\", or use 'Add Event' on the Calendar page.",
+          "\"add lunch tomorrow at 12\", or add it on the Calendar page.",
     'fi': "En saanut selvää, mitä lisätään. Kerro otsikko ja päivä, esimerkiksi "
-          "\"lisää lounas huomenna klo 12\", tai käytä Calendar-sivun 'Add Event' -nappia.",
+          "\"lisää lounas huomenna klo 12\", tai lisää se Kalenteri-sivulla.",
+}
+MOVE_REPLIES = {
+    'en': "Suggested change: move **{title}** from {old} to {new}. Nothing has changed yet: "
+          "confirm with the button below if this is right.",
+    'fi': "Ehdotus: siirretään **{title}** päivältä {old} päivälle {new}. Mitään ei ole vielä "
+          "muutettu: vahvista alla olevalla napilla, jos tämä on oikein.",
+}
+DELETE_REPLIES = {
+    'en': "Suggested change: delete **{title}** ({old}). Nothing has been deleted yet: confirm "
+          "with the button below if this is right.",
+    'fi': "Ehdotus: poistetaan **{title}** ({old}). Mitään ei ole vielä poistettu: vahvista "
+          "alla olevalla napilla, jos tämä on oikein.",
+}
+UNCLEAR_CHANGE_REPLIES = {
+    'en': "I'm not sure which entry you mean or where to move it. Tell me its name and the new "
+          "day, for example \"move lunch to Friday\", or edit it on the Calendar page.",
+    'fi': "En ole varma, mitä merkintää tarkoitat tai mihin se siirretään. Kerro merkinnän nimi ja "
+          "uusi päivä, esimerkiksi \"siirrä lounas perjantaille\", tai muokkaa sitä Kalenteri-sivulla.",
+}
+NO_EVENTS_REPLIES = {
+    'en': "There are no entries in your calendar around now that I could change.",
+    'fi': "Kalenterissasi ei ole lähiaikoina merkintöjä, joita voisin muuttaa.",
 }
 
 
@@ -384,6 +415,18 @@ TYPE_WORDS = [
 def is_add_request(message: str) -> bool:
     text = message.lower()
     return bool(ADD_VERBS.search(text)) and not QUESTION_START.search(text)
+
+
+# Moving or deleting an existing entry. Checked in code like adding: the classifier alone
+# also sent questions ("how do I delete...?") here.
+CHANGE_VERBS = re.compile(
+    r'\b(move|moved|reschedule|postpone|delete|remove|cancel|change the date)\b|siirr|siirtä|poista|peru|vaihda päiv')
+DELETE_VERBS = re.compile(r'\b(delete|remove|cancel)\b|poista|peru')
+
+
+def is_change_request(message: str) -> bool:
+    text = message.lower()
+    return bool(CHANGE_VERBS.search(text)) and not QUESTION_START.search(text)
 
 
 def _time_in(message: str) -> str | None:
@@ -433,6 +476,73 @@ async def propose_event(client: httpx.AsyncClient, message: str, today: date) ->
     return {'title': title, 'event_date': event_date.isoformat(), 'event_type': event_type}
 
 
+CHANGE_SCHEMA = {
+    'type': 'object',
+    'properties': {
+        'entry': {'type': 'integer', 'description': 'number of the entry, 0 if unclear'},
+        'date': {'type': 'string', 'description': 'new date YYYY-MM-DD for a move, empty for a delete'},
+    },
+    'required': ['entry', 'date'],
+}
+
+
+async def propose_change(client: httpx.AsyncClient, message: str, history: list[ChatMessage],
+                         today: date, events: list[dict]) -> dict | None:
+    """
+    Which of the student's own entries to move or delete, and the new date for a move.
+    The model only picks the entry (it may be named in an earlier message: "move it");
+    the action and relative dates are decided in code. None when it isn't clear.
+    """
+    action = 'delete' if DELETE_VERBS.search(message.lower()) else 'move'
+    listed = '\n'.join(f"{i}. {e['event_date'].isoformat()} {e['event_date']:%A}: {e['title']}"
+                        for i, e in enumerate(events, 1))
+    days = '\n'.join(f'{d:%A} {d.isoformat()}' for d in (today + timedelta(n) for n in range(15)))
+    context = [{'role': m.role, 'content': m.content} for m in list(history)[-CLASSIFY_CONTEXT:]]
+    payload = {
+        'model': OLLAMA_MODEL,
+        'messages': [
+            {'role': 'system', 'content':
+                "The student wants to move or delete an entry in their calendar. Pick the entry they "
+                "mean from the list (it may be named in the earlier messages). entry: its number, or 0 "
+                "if you can't tell. date: for a move, the new date; otherwise an empty string.\n\n"
+                f"Calendar entries:\n{listed}\n\nThe first day below is today:\n{days}"},
+            *context,
+            {'role': 'user', 'content': message},
+        ],
+        'format': CHANGE_SCHEMA,
+        'stream': False,
+        'keep_alive': '30m',
+        'options': {'temperature': 0, 'num_ctx': NUM_CTX},
+    }
+    try:
+        response = await client.post(f"{OLLAMA_URL}/api/chat", json=payload)
+        response.raise_for_status()
+        found = json.loads(response.json()['message']['content'])
+        entry = int(found['entry'])
+        # A single entry needs no guessing; otherwise the number must be on the list
+        if len(events) == 1:
+            entry = 1
+        if not 1 <= entry <= len(events):
+            return None
+        event = events[entry - 1]
+        new_date = None
+        if action == 'move':
+            offset = next((n for pattern, n in RELATIVE_DAYS if pattern.search(message.lower())), None)
+            new_date = today + timedelta(offset) if offset is not None else date.fromisoformat(found['date'])
+            if new_date == event['event_date']:
+                return None
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+        logger.warning("Could not work out the calendar change")
+        return None
+    return {
+        'action': action,
+        'event_id': event['id'],
+        'title': event['title'],
+        'event_date': event['event_date'].isoformat(),
+        'new_date': new_date.isoformat() if new_date else None,
+    }
+
+
 async def warm_up_model() -> None:
     """
     Loads the model into GPU memory when the API starts. The first load from disk
@@ -463,6 +573,20 @@ async def chat(data: AIChatRequest, user_id: int = Depends(limit_ai)):
             shown = date.fromisoformat(event['event_date']).strftime('%d.%m.%Y')
             return {'response': PROPOSAL_REPLIES[language].format(title=event['title'], date=shown),
                     'proposed_event': event}
+        if verdict and verdict['topic'] == 'change_event' and is_change_request(data.message):
+            language = detect_language(data.message, data.history)
+            today = data.today or date.today()
+            events = await assistant_context.load_calendar_events(user_id, today)
+            if not events:
+                return {'response': NO_EVENTS_REPLIES[language]}
+            change = await propose_change(client, data.message, data.history, today, events)
+            if change is None:
+                return {'response': UNCLEAR_CHANGE_REPLIES[language]}
+            shown = lambda iso: date.fromisoformat(iso).strftime('%d.%m.%Y')  # noqa: E731
+            replies = MOVE_REPLIES if change['action'] == 'move' else DELETE_REPLIES
+            text = replies[language].format(title=change['title'], old=shown(change['event_date']),
+                                            new=shown(change['new_date']) if change['new_date'] else '')
+            return {'response': text, 'proposed_change': change}
     if verdict and verdict['topic'] in BLOCKED:
         return {'response': REFUSALS[detect_language(data.message, data.history)][verdict['topic']]}
 

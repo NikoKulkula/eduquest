@@ -274,7 +274,7 @@ def test_unclear_add_request_asks_for_details(adding, extracted):
     adding.extracted = extracted
     body = ask('add something to my calendar')
     assert 'proposed_event' not in body
-    assert 'Add Event' in body['response']
+    assert 'Calendar page' in body['response']
 
 
 def test_prompt_says_the_model_cannot_change_the_calendar():
@@ -302,3 +302,92 @@ def test_relative_day_is_left_out_of_the_title(adding):
 def test_event_type_comes_from_the_words_used(adding, message, expected):
     adding.extracted = {'title': 'Thing', 'date': '2026-11-30', 'event_type': 'assignment'}
     assert ask(message)['proposed_event']['event_type'] == expected
+
+
+
+# --- Moving and deleting entries --------------------------------------------------
+
+class ChangeOllama(GuardedOllama):
+    """First call = classifier (change_event), second call = the picked entry."""
+    picked = None
+
+    async def post(self, url, json):
+        GuardedOllama.calls.append(json)
+        if 'format' not in json:
+            content = 'Model answer'
+        elif 'topic' in json['format']['properties']:
+            content = __import__('json').dumps({'topic': 'change_event'})
+        else:
+            content = __import__('json').dumps(ChangeOllama.picked)
+        return httpx.Response(200, json={'message': {'role': 'assistant', 'content': content}},
+                              request=httpx.Request('POST', url))
+
+
+EVENTS = [
+    {'id': 11, 'title': 'Lounas 12:00', 'event_date': date(2026, 11, 29), 'event_type': 'other'},
+    {'id': 12, 'title': 'Database exam', 'event_date': date(2026, 12, 3), 'event_type': 'exam'},
+]
+
+
+@pytest.fixture
+def changing(monkeypatch, guarded):
+    asked = {}
+
+    async def fake_events(user_id, today):
+        asked['user'] = user_id
+        return list(ChangeOllama.events)
+
+    ChangeOllama.events = EVENTS
+    monkeypatch.setattr(assistant.httpx, 'AsyncClient', ChangeOllama)
+    monkeypatch.setattr(assistant.assistant_context, 'load_calendar_events', fake_events)
+    ChangeOllama.asked = asked
+    return ChangeOllama
+
+
+def test_move_uses_the_relative_day_from_code(changing):
+    changing.picked = {'entry': 1, 'date': '2026-12-24'}          # the model's date is wrong
+    body = ask('Anteeksi se olikin huomenna, voitko siirtää sen')
+    assert body['proposed_change'] == {'action': 'move', 'event_id': 11, 'title': 'Lounas 12:00',
+                                       'event_date': '2026-11-29', 'new_date': '2026-11-30'}
+    assert 'ei ole vielä muutettu' in body['response']
+    assert changing.asked['user'] == 1                            # only the logged-in user's entries
+
+
+def test_delete_suggestion(changing):
+    changing.picked = {'entry': 2, 'date': ''}
+    body = ask('Delete the database exam')
+    assert body['proposed_change']['action'] == 'delete'
+    assert body['proposed_change']['event_id'] == 12 and body['proposed_change']['new_date'] is None
+    assert 'Nothing has been deleted yet' in body['response']
+
+
+def test_move_to_a_named_date_uses_the_models_date(changing):
+    changing.picked = {'entry': 2, 'date': '2026-12-05'}
+    assert ask('move the database exam to 5.12.')['proposed_change']['new_date'] == '2026-12-05'
+
+
+@pytest.mark.parametrize('picked', [
+    {'entry': 0, 'date': '2026-12-05'},        # the model can't tell
+    {'entry': 7, 'date': '2026-12-05'},        # not on the list
+    {'entry': 2, 'date': 'someday'},           # no usable date
+    {'entry': 2, 'date': '2026-12-03'},        # same day: nothing to move
+])
+def test_unclear_change_asks_instead_of_guessing(changing, picked):
+    changing.picked = picked
+    body = ask('move the exam')
+    assert 'proposed_change' not in body
+    assert 'not sure which entry' in body['response']
+
+
+def test_no_entries_to_change(changing):
+    changing.events = []
+    changing.picked = {'entry': 1, 'date': '2026-12-01'}
+    body = ask('poista lounas')
+    assert 'proposed_change' not in body and 'ei ole' in body['response']
+
+
+@pytest.mark.parametrize('message', ['How do I delete an event?', 'miten poistan merkinnän?'])
+def test_questions_about_changing_are_not_change_requests(changing, message):
+    changing.picked = {'entry': 1, 'date': '2026-12-01'}
+    body = ask(message)
+    assert 'proposed_change' not in body and body['response'] == 'Model answer'

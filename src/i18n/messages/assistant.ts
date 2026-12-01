@@ -25,6 +25,11 @@ export const en = {
   'assistant.notAdded': 'Not added',
   'assistant.saveFailed': 'Could not save the entry. Try again.',
   'assistant.addToCalendar': 'Add to calendar',
+  'assistant.confirmMove': 'Move',
+  'assistant.confirmDelete': 'Delete',
+  'assistant.moved': 'Moved in your calendar',
+  'assistant.deleted': 'Deleted from your calendar',
+  'assistant.notChanged': 'Not changed',
 } as const;
 
 export const fi: Messages<typeof en> = {
@@ -52,4 +57,9 @@ export const fi: Messages<typeof en> = {
   'assistant.notAdded': 'Ei lisätty',
   'assistant.saveFailed': 'Merkintää ei voitu tallentaa. Yritä uudelleen.',
   'assistant.addToCalendar': 'Lisää kalenteriin',
+  'assistant.confirmMove': 'Siirrä',
+  'assistant.confirmDelete': 'Poista',
+  'assistant.moved': 'Siirretty kalenterissasi',
+  'assistant.deleted': 'Poistettu kalenteristasi',
+  'assistant.notChanged': 'Ei muutettu',
 };

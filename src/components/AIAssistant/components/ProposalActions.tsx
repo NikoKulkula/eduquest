@@ -9,15 +9,17 @@ export const ProposalActions: React.FC<{ index: number; proposal: Proposal }> = 
   const { confirmProposal, cancelProposal } = useAIStore();
   const { t } = useT();
 
+  const action = proposal.action ?? 'add';
   if (proposal.status === 'saved') {
     return (
       <p className="mt-2 flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
-        <Check className="h-4 w-4" aria-hidden="true" /> {t('assistant.added')}
+        <Check className="h-4 w-4" aria-hidden="true" />
+        {t(action === 'move' ? 'assistant.moved' : action === 'delete' ? 'assistant.deleted' : 'assistant.added')}
       </p>
     );
   }
   if (proposal.status === 'cancelled') {
-    return <p className="mt-2 text-gray-500 dark:text-gray-400">{t('assistant.notAdded')}</p>;
+    return <p className="mt-2 text-gray-500 dark:text-gray-400">{t(action === 'add' ? 'assistant.notAdded' : 'assistant.notChanged')}</p>;
   }
 
   return (
@@ -28,11 +30,11 @@ export const ProposalActions: React.FC<{ index: number; proposal: Proposal }> = 
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className="btn btn-primary"
+          className={action === 'delete' ? 'btn btn-danger' : 'btn btn-primary'}
           disabled={proposal.status === 'saving'}
           onClick={() => confirmProposal(index)}
         >
-          {t('assistant.addToCalendar')}
+          {t(action === 'move' ? 'assistant.confirmMove' : action === 'delete' ? 'assistant.confirmDelete' : 'assistant.addToCalendar')}
         </button>
         <button
           type="button"
