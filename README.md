@@ -235,12 +235,23 @@ eduquest/
 
 ## Roadmap
 
-- AI assistant: answers grounded in the student's records and calendar, course summaries, and elective recommendations from the Find electives data and course reviews
-- Achievement for reviewing courses
-- Budget analytics by category and store, and price history per product
-- Skill tree linked to actual courses
-- Course list import from a file
-- Frontend tests
+### Next
+
+| Area | Plan | Why |
+|---|---|---|
+| Skill tree ([#39](https://github.com/NikoKulkula/eduquest/issues/39)) | Completed courses level up the skills they teach (a database course raises SQL) | Skills now unlock from total credits only, so they say little about what the student actually knows |
+| AI assistant ([#40](https://github.com/NikoKulkula/eduquest/issues/40)) | Recommend electives from the Find electives list and course reviews that match the student's interests | Students ask what to take next; the assistant can only point them to the study guide today |
+| AI assistant ([#41](https://github.com/NikoKulkula/eduquest/issues/41)) | Remember what the student asks it to ("remember that I study in the evenings") across sessions | The model forgets everything when the tab closes |
+| Testing ([#43](https://github.com/NikoKulkula/eduquest/issues/43)) | End-to-end tests in a real browser (Playwright): log in, add and move a calendar entry, import a curriculum | Unit tests don't catch a broken page or a frontend and API that disagree |
+
+### Later
+
+| Area | Plan |
+|---|---|
+| Deployment | A public demo with example data, so the app can be tried without Docker |
+| Budget | Spending by category and store, and price history per product from scanned receipts |
+| AI assistant | Course descriptions from the curriculum, so it can tell what a course is about |
+| Reviews | An achievement for reviewing courses, to get more reviews written |
 
 ## Credits
 
