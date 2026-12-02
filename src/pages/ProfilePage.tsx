@@ -4,6 +4,7 @@ import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
 import { auth } from '../services/api';
 import PageHeader from '../components/PageHeader';
+import CurriculumImport from '../components/CurriculumImport';
 import { useT } from '../i18n';
 import { apiErrorText } from '../i18n/apiErrors';
 
@@ -193,6 +194,8 @@ const ProfilePage = () => {
           </div>
         </form>
       </div>
+
+      {user?.classId && <CurriculumImport classId={user.classId} />}
     </div>
   );
 };

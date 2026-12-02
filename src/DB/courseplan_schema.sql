@@ -29,6 +29,8 @@ CREATE TABLE courses (
     periods INT[],
     ects TEXT,
     href TEXT,
+    -- Chosen from an elective module rather than taken by everyone (see migrations/008)
+    optional BOOLEAN NOT NULL DEFAULT FALSE,
     CONSTRAINT courses_pkey PRIMARY KEY (course_id, class_id)
 );
 

@@ -44,6 +44,12 @@ export const en = {
   'errors.offline': 'Could not reach EduQuest. Check your connection and try again.',
   'errors.scanNoItems': 'Could not find products or a total. Fill in the details from the text.',
   'errors.scanNoTotal': "Couldn't read the total. Check it from the photo and enter it, so missing lines show up.",
+  'errors.curriculumBrowserCheck':
+    "The file is the study guide's browser check, not the curriculum. Save the page again once the curriculum is showing",
+  'errors.notCurriculum': 'The file is not a curriculum page from the KAMK study guide',
+  'errors.otherClass': 'This curriculum page is for another class than yours',
+  'errors.fileTooLarge': 'The file is too large (max 5 MB)',
+  'errors.curriculumSaveFailed': 'Could not save the curriculum, please try again',
 } as const;
 
 export const fi: Messages<typeof en> = {
@@ -89,4 +95,10 @@ export const fi: Messages<typeof en> = {
   'errors.offline': 'EduQuestiin ei saatu yhteyttä. Tarkista yhteys ja yritä uudelleen.',
   'errors.scanNoItems': 'Tuotteita tai loppusummaa ei löytynyt. Täytä tiedot tunnistetusta tekstistä.',
   'errors.scanNoTotal': 'Loppusummaa ei voitu lukea. Tarkista se kuvasta ja syötä se, niin puuttuvat rivit näkyvät.',
+  'errors.curriculumBrowserCheck':
+    'Tiedosto on opinto-oppaan selaintarkistus eikä opetussuunnitelma. Tallenna sivu uudelleen, kun opetussuunnitelma näkyy',
+  'errors.notCurriculum': 'Tiedosto ei ole KAMKin opinto-oppaan opetussuunnitelmasivu',
+  'errors.otherClass': 'Tämä opetussuunnitelma on toisen ryhmän kuin sinun',
+  'errors.fileTooLarge': 'Tiedosto on liian suuri (enintään 5 Mt)',
+  'errors.curriculumSaveFailed': 'Opetussuunnitelmaa ei voitu tallentaa, yritä uudelleen',
 };

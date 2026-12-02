@@ -55,7 +55,12 @@ const DegreeForm: React.FC<{ progress: Progress; onSaved: (p: Progress) => void;
       <div>
         <h3 className="font-semibold text-gray-900 dark:text-gray-100">{t('progress.degree.title')}</h3>
         {degree.source === null && (
-          <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">{t('progress.degree.intro', { classId: progress.class_id ?? '' })}</p>
+          <>
+            <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">{t('progress.degree.intro', { classId: progress.class_id ?? '' })}</p>
+            <Link to="/profile" className="mt-1 inline-block text-sm font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+              {t('progress.degree.import')} →
+            </Link>
+          </>
         )}
       </div>
       <div className="flex flex-wrap items-end gap-3">
@@ -115,7 +120,8 @@ const ProgressPanel: React.FC = () => {
   const { degree, schedule, pace, curriculum, electives } = progress;
   const remaining = curriculum?.remaining ?? [];
   const visible = showAll ? remaining : remaining.slice(0, VISIBLE_COURSES);
-  const periodsText = (periods: number[]) => {
+  const periodsText = (allPeriods: number[]) => {
+    const periods = allPeriods.filter((p) => p > 0);   // [0] = not scheduled
     if (!periods.length) return t('progress.noPeriod');
     const sorted = [...new Set(periods)].sort((a, b) => a - b);
     const range = sorted.length > 1 ? `${sorted[0]}–${sorted[sorted.length - 1]}` : String(sorted[0]);

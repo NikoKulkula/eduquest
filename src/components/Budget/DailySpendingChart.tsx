@@ -41,7 +41,7 @@ const SpendTooltip = ({ active, payload, goal }: TooltipProps<number, string> & 
 
 const DailySpendingChart: React.FC<DailySpendingChartProps> = ({ series, goal }) => {
   const { isDarkMode } = useTheme();
-  const { t, locale } = useT();
+  const { t, locale, lang } = useT();
   const colors = isDarkMode ? COLORS.dark : COLORS.light;
 
   const shortDate = (key: string) =>
@@ -59,7 +59,7 @@ const DailySpendingChart: React.FC<DailySpendingChartProps> = ({ series, goal })
           <CartesianGrid stroke="currentColor" strokeOpacity={0.1} vertical={false} />
           <XAxis dataKey="key" tickFormatter={shortDate} tick={{ fill: 'currentColor', fontSize: 12 }}
             tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} />
-          <YAxis domain={[0, yMax]} tickFormatter={(v: number) => `${v} €`}
+          <YAxis domain={[0, yMax]} tickFormatter={(v: number) => (lang === 'fi' ? `${v} €` : `€${v}`)}
             tick={{ fill: 'currentColor', fontSize: 12 }} tickLine={false} axisLine={false} width={52} />
           <Tooltip
             content={<SpendTooltip goal={goal} />}

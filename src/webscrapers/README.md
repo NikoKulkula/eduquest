@@ -6,6 +6,12 @@ imported by the API from the student's own Koski share link (`src/modules/course
 
 Course data is only collected from sources that allow automated access.
 
+**Curricula** are imported by students instead: the KAMK study guide shows a browser check to
+automated clients, and EduQuest doesn't work around it. A student saves their curriculum page in
+their own browser and uploads it on the Profile page; `src/modules/curriculum_import.py` reads it
+with the same page structure `courseplanScraper.py` uses, and saves it for the whole class after
+checking that the page's code (Tunnus) is the student's own class.
+
 ## Scripts
 
 | Script | What it does | Status |

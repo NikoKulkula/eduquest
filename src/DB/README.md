@@ -35,6 +35,7 @@ erDiagram
         int_array periods
         text ects
         text href
+        bool optional "chosen, not required"
     }
     details {
         text course_id PK
@@ -138,6 +139,7 @@ the same file at once. Set `DB_MIGRATE=0` to turn this off.
 | `005_course_link_category.sql` | Koski share links with a category part |
 | `006_course_reviews.sql` | Course reviews and reports |
 | `007_degree_settings.sql` | Degree size and start of studies on `users`, for graduation progress |
+| `008_optional_courses.sql` | `courses.optional`: courses chosen from an elective module |
 
 To see what has been applied:
 

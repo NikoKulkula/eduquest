@@ -87,8 +87,11 @@ def compute_progress(class_info: dict | None, curriculum: list[dict], completed:
     for c in completed:
         completed_keys |= course_keys(c['course_name'])
 
+    # Courses chosen from an elective module (courses.optional) count as electives, not as
+    # required courses still to do
+    required_courses = [c for c in curriculum if not c.get('optional')]
     done, remaining = [], []
-    for course in curriculum:
+    for course in required_courses:
         item = {
             'course_id': course.get('course_id'),
             'name': course['name'],
@@ -97,10 +100,12 @@ def compute_progress(class_info: dict | None, curriculum: list[dict], completed:
             'href': course.get('href'),
         }
         (done if course_keys(course['name']) & completed_keys else remaining).append(item)
-    remaining.sort(key=lambda c: (min(c['periods']) if c['periods'] else 10**6, c['name'].lower()))
+    # Earliest period first; unscheduled courses (periods [0] or none) last
+    remaining.sort(key=lambda c: (min(c['periods']) if c['periods'] and c['periods'] != [0] else 10**6,
+                                  c['name'].lower()))
 
     curriculum_keys = set()
-    for course in curriculum:
+    for course in required_courses:
         curriculum_keys |= course_keys(course['name'])
     elective_earned = sum(c.get('credits') or 0 for c in completed
                           if not course_keys(c['course_name']) & curriculum_keys)
@@ -165,7 +170,7 @@ def compute_progress(class_info: dict | None, curriculum: list[dict], completed:
         'percent': round(min(earned / total * 100, 100), 1) if total else None,
         'completed_count': len(completed),
         'curriculum': {
-            'total_count': len(curriculum),
+            'total_count': len(required_courses),
             'done_count': len(done),
             'planned_credits': round(planned_credits, 1),
             'remaining': remaining,
@@ -188,7 +193,7 @@ async def load_progress_data(user_id: int) -> tuple[dict | None, list[dict], lis
             class_info = await conn.fetchrow(
                 'SELECT class_id, start_date, total_ects, duration FROM classes WHERE class_id = $1', class_id)
             curriculum = await conn.fetch(
-                'SELECT course_id, name, ects, periods, href FROM courses WHERE class_id = $1', class_id)
+                'SELECT course_id, name, ects, periods, href, optional FROM courses WHERE class_id = $1', class_id)
         completed = await conn.fetch(
             'SELECT course_name, credits, completion_date FROM completed_courses WHERE user_id = $1', user_id)
     finally:

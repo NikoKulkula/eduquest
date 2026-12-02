@@ -42,6 +42,7 @@ export const en = {
   'progress.degree.saveFailed': 'Could not save, please try again.',
   'progress.degree.edit': 'Change degree details',
   'progress.degree.own': 'Degree {n} cr, started {date} (your own details)',
+  'progress.degree.import': 'Better: import your class’s curriculum on the Profile page',
 } as const;
 
 export const fi: Messages<typeof en> = {
@@ -86,4 +87,5 @@ export const fi: Messages<typeof en> = {
   'progress.degree.saveFailed': 'Tallennus epäonnistui, yritä uudelleen.',
   'progress.degree.edit': 'Muuta tutkinnon tietoja',
   'progress.degree.own': 'Tutkinto {n} op, aloitettu {date} (omat tietosi)',
+  'progress.degree.import': 'Parempi: tuo ryhmäsi opetussuunnitelma Profiili-sivulla',
 };

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarClock, Shield, Sparkles, Wallet, GraduationCap, Bot, ScanLine } from 'lucide-react';
 import { useT } from '../i18n';
+import { formatMoney } from '../services/budgetApi';
 
 /** Illustrative character card: shows what the app does without a stock photo. */
 const PreviewCard = () => {
@@ -47,7 +48,7 @@ const PreviewCard = () => {
             <Wallet className="h-3.5 w-3.5" /> {t('home.preview.today')}
           </p>
           <p className="mt-1 font-display text-xl font-bold text-gray-900 dark:text-white">
-            6,40 € <span className="text-sm font-medium text-gray-400">/ 10 €</span>
+            {formatMoney(6.4)} <span className="text-sm font-medium text-gray-400">/ {formatMoney(10).replace(/[.,]00/, '')}</span>
           </p>
         </div>
       </div>
