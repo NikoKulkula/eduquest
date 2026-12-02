@@ -61,6 +61,7 @@ A photo of a receipt is turned into an editable draft in about one second on a r
 ### Security and privacy
 
 - JWT authentication; users can only read and change their own data (other users' records return 404, so ids are not revealed)
+- Browsers may call the API only from the app's own address (CORS, set with `CORS_ORIGINS` in `.env`); the login token travels in a header, never in a cookie
 - Rate limiting for login, registration, the AI assistant and receipt scanning
 - Database errors are mapped to safe messages; internals never reach the client
 - Receipt photos are re-encoded as JPEG, which removes EXIF metadata such as the phone's GPS location
@@ -76,7 +77,7 @@ A photo of a receipt is turned into an editable draft in about one second on a r
 
 ### Testing
 
-The backend has 215 test functions (349 test cases) covering the API, authorisation, validation, rate limits, safe error messages, course reviews and their moderation, the Opintopolku and mooc.fi course lists, their caching and request limits, graduation progress, the curriculum page import, the database migration runner, the AI assistant's topic check and calendar suggestions, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker.
+The backend has 220 test functions (358 test cases) covering the API, authorisation, CORS, validation, rate limits, safe error messages, course reviews and their moderation, the Opintopolku and mooc.fi course lists, their caching and request limits, graduation progress, the curriculum page import, the database migration runner, the AI assistant's topic check and calendar suggestions, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker.
 
 The frontend has 35 unit tests (Vitest and React Testing Library) covering the assistant's add, move and delete confirmations, translations and number formats, API error messages in Finnish, the date, credit and money helpers, the graduation progress panel and the curriculum import.
 

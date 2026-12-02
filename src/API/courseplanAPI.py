@@ -55,13 +55,23 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
-# Enable CORS
+# The app's own addresses: the Docker setup (nginx on port 80) and the Vite dev server
+DEFAULT_CORS_ORIGINS = 'http://localhost,http://127.0.0.1,http://localhost:5173,http://127.0.0.1:5173'
+
+
+def cors_origins() -> list[str]:
+    """Browsers may call the API only from these addresses (CORS_ORIGINS in .env, comma-separated)."""
+    configured = os.getenv('CORS_ORIGINS') or DEFAULT_CORS_ORIGINS
+    return [origin.strip().rstrip('/') for origin in configured.split(',') if origin.strip()]
+
+
+# The login token travels in the Authorization header, never in a cookie: no credentials needed
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=cors_origins(),
+    allow_credentials=False,
+    allow_methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    allow_headers=['Authorization', 'Content-Type'],
 )
 
 app.include_router(calendar_router)
