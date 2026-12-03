@@ -40,3 +40,9 @@ def test_achievements():
     assert got == {'first_steps': True, 'knowledge_seeker': True, 'master_student': False,
                    'first_receipt': True, 'five_reviews': True, 'fifty_events': False,
                    'streak_7': True, 'streak_30': False}
+
+
+def test_level_curve_matches_frontend():
+    from modules.xp_rules import level_of
+    assert level_of(0) == 1 and level_of(99) == 1 and level_of(100) == 2
+    assert level_of(249) == 2 and level_of(250) == 3  # 100 + 150

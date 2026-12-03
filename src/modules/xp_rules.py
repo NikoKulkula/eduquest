@@ -44,6 +44,16 @@ def draw_quests(user_id: int, day: date, can_review: bool) -> list[str]:
     return [DAILY_LOGIN] + random.Random(f'{user_id}:{day.isoformat()}').sample(pool, QUESTS_PER_DAY)
 
 
+def level_of(total_xp: int) -> int:
+    """Same curve as characterStore.ts: 100 XP for level 2, each next level 1.5x more."""
+    level, required = 1, 100
+    while total_xp >= required:
+        total_xp -= required
+        level += 1
+        required = int(100 * 1.5 ** (level - 1))
+    return level
+
+
 def streak(active_days: set[date], day: date) -> int:
     """Consecutive active days ending today, or yesterday when today has no activity yet."""
     current = day if day in active_days else day - timedelta(days=1)
