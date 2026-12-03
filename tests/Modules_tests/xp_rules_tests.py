@@ -1,7 +1,7 @@
 """XP rules: pure functions, no database."""
 from datetime import date, datetime, timedelta, timezone
 
-from modules.xp_rules import DAILY_LOGIN, QUESTS,achievements, draw_quests, streak, today
+from modules.xp_rules import DAILY_LOGIN, QUESTS, achievements, draw_quests, streak, today
 
 
 def test_draw_is_deterministic_and_distinct():

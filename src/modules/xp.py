@@ -20,11 +20,27 @@ def quest_key(day, quest_id: str) -> str:
     return f'quest:{day.isoformat()}:{quest_id}'
 
 
+async def todays_quests(user_id: int, day) -> list[str]:
+    """Drawn once per day and stored, so later changes (a new course, a review) don't reshuffle them."""
+    stored = await xp_db.stored_draw(user_id, day)
+    if stored:
+        return stored
+    drawn = draw_quests(user_id, day, await xp_db.can_review(user_id, day))
+    await xp_db.grant(user_id, 'draw', f"draw:{day.isoformat()}:{','.join(drawn)}", 0)
+    return await xp_db.stored_draw(user_id, day) or drawn
+
+
+async def _grant_bonus_if_all_done(user_id: int, day, drawn: list[str], granted: list[dict]) -> None:
+    if set(drawn) <= await xp_db.quests_done(user_id, day):
+        if await xp_db.grant(user_id, 'quest_bonus', quest_key(day, 'bonus'), QUEST_BONUS_XP):
+            granted.append({'source_key': quest_key(day, 'bonus'), 'xp': QUEST_BONUS_XP})
+
+
 async def overview(user_id: int) -> dict:
     day = today()
-    await xp_db.grant(user_id, 'quest', quest_key(day, DAILY_LOGIN), LOGIN_XP)
-
-    drawn = draw_quests(user_id, day, await xp_db.can_review(user_id, day))
+    drawn = await todays_quests(user_id, day)
+    if await xp_db.grant(user_id, 'quest', quest_key(day, DAILY_LOGIN), LOGIN_XP):
+        await _grant_bonus_if_all_done(user_id, day, drawn, [])
     done = await xp_db.quests_done(user_id, day)
     stats = await xp_db.stats(user_id)
     ledger_xp = await xp_db.ledger_sum(user_id)
@@ -56,7 +72,7 @@ async def on_action(user_id: int, action: str, **ctx) -> list[dict]:
     """
     try:
         day = today()
-        drawn = draw_quests(user_id, day, await xp_db.can_review(user_id, day))
+        drawn = await todays_quests(user_id, day)
         granted: list[dict] = []
 
         if action == 'event_created':
@@ -64,8 +80,9 @@ async def on_action(user_id: int, action: str, **ctx) -> list[dict]:
             if ctx.get('event_date') == day + timedelta(days=1):
                 await _grant_quest(user_id, day, 'plan_tomorrow', drawn, granted)
         elif action == 'event_completed':
-            # 0-XP row: counts completions per day, once per event however often it is toggled
-            await xp_db.grant(user_id, 'event_done', f"event_done:{day.isoformat()}:{ctx['event_id']}", 0)
+            # 0-XP row, once per event ever: re-toggling or re-saving an old event pays nothing
+            if not await xp_db.grant(user_id, 'event_done', f"event_done:{ctx['event_id']}", 0):
+                return []
             await _grant_quest(user_id, day, 'complete_event', drawn, granted)
             if await xp_db.events_completed_on(user_id, day) >= 3:
                 await _grant_quest(user_id, day, 'complete_3_events', drawn, granted)
@@ -73,13 +90,14 @@ async def on_action(user_id: int, action: str, **ctx) -> list[dict]:
             await _grant_quest(user_id, day, 'add_receipt', drawn, granted)
         elif action == 'review_saved':
             key = f"review:{ctx['course_key']}"
-            if await xp_db.grant(user_id, 'review', key, REVIEW_XP):
-                granted.append({'source_key': key, 'xp': REVIEW_XP})
+            # Only a course's first review pays; editing it later earns nothing
+            if not await xp_db.grant(user_id, 'review', key, REVIEW_XP):
+                return []
+            granted.append({'source_key': key, 'xp': REVIEW_XP})
             await _grant_quest(user_id, day, 'write_review', drawn, granted)
 
-        if granted and set(drawn) <= await xp_db.quests_done(user_id, day):
-            if await xp_db.grant(user_id, 'quest_bonus', quest_key(day, 'bonus'), QUEST_BONUS_XP):
-                granted.append({'source_key': quest_key(day, 'bonus'), 'xp': QUEST_BONUS_XP})
+        if granted:
+            await _grant_bonus_if_all_done(user_id, day, drawn, granted)
         return granted
     except Exception:
         logger.exception("Granting XP for %s failed", action)

@@ -82,12 +82,27 @@ async def quests_done(user_id: int, day: date) -> set[str]:
 
 
 async def events_completed_on(user_id: int, day: date) -> int:
+    """Events first completed on this day ('event_done:<id>' rows, one per event ever)."""
     conn = await get_connect()
     try:
         return await conn.fetchval(
-            "SELECT COUNT(*) FROM xp_events WHERE user_id = $1 AND source_key LIKE $2 || '%'",
-            user_id, f'event_done:{day.isoformat()}:',
+            f"SELECT COUNT(*) FROM xp_events WHERE user_id = $1 AND source = 'event_done' AND {HELSINKI_DAY} = $2",
+            user_id, day,
         )
+    finally:
+        await conn.close()
+
+
+async def stored_draw(user_id: int, day: date) -> list[str] | None:
+    """The day's quests as first drawn ('draw:<day>:<id,id,...>'), or None before the first draw."""
+    prefix = f'draw:{day.isoformat()}:'
+    conn = await get_connect()
+    try:
+        key = await conn.fetchval(
+            "SELECT source_key FROM xp_events WHERE user_id = $1 AND source_key LIKE $2 || '%' ORDER BY id LIMIT 1",
+            user_id, prefix,
+        )
+        return key[len(prefix):].split(',') if key else None
     finally:
         await conn.close()
 
