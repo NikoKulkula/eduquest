@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import Hero from '../components/Hero';
 import HomeFeatures from '../components/HomeFeatures';
+import HomeQuests from '../components/HomeQuests';
 import { useAuthStore } from '../store/authStore';
 import { useT } from '../i18n';
 
@@ -13,7 +14,8 @@ const WelcomeBack = ({ name }: { name?: string }) => {
     <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 px-6 py-10 text-white shadow-lift sm:px-10 sm:py-14 animate-fade-up">
       <div className="absolute inset-0 bg-grid opacity-20 [mask-image:linear-gradient(to_left,black,transparent)]" aria-hidden="true" />
       <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-amber-300/30 blur-3xl" aria-hidden="true" />
-      <div className="relative max-w-2xl">
+      <div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+      <div className="max-w-2xl">
         <p className="text-sm font-medium text-indigo-100">{t('home.welcomeBack')}</p>
         <h1 className="mt-2 text-3xl font-extrabold sm:text-5xl">
           {first ? t('home.readyTitleNamed', { name: first }) : t('home.readyTitle')}
@@ -27,6 +29,8 @@ const WelcomeBack = ({ name }: { name?: string }) => {
             {t('home.openCalendar')}
           </Link>
         </div>
+      </div>
+      <HomeQuests />
       </div>
     </div>
   </section>
