@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from API.auth import get_current_user_id
 from API.rate_limit import RateLimiter
-from modules import budget_db, receipt_images, receipt_ocr
+from modules import budget_db, receipt_images, receipt_ocr, xp
 
 router = APIRouter(prefix="/budget", tags=["budget"])
 logger = logging.getLogger(__name__)
@@ -124,7 +124,9 @@ async def create_receipt(receipt: ReceiptCreate, user_id: int = Depends(get_curr
         if not receipt_images.image_path(receipt.image_id).exists():
             raise HTTPException(status_code=400, detail="Scanned image not found, scan the receipt again")
         data.update(source='ocr', image_path=receipt.image_id)
-    return await budget_db.create_receipt(user_id, data)
+    created = await budget_db.create_receipt(user_id, data)
+    await xp.on_action(user_id, 'receipt_created')
+    return created
 
 
 # OCR + language model is heavy: limit scans per user

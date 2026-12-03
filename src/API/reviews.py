@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from API.auth import get_current_user_id
 from API.rate_limit import limit_reviews
-from modules import reviews_db
+from modules import reviews_db, xp
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
 
@@ -83,7 +83,9 @@ async def save_review(review: ReviewIn, user_id: int = Depends(limit_reviews)):
     key = reviews_db.course_key_of(review.course_name)
     if not await reviews_db.has_completed(user_id, key):
         raise HTTPException(status_code=403, detail="You can only review courses you have completed")
-    return await reviews_db.upsert_review(user_id, review.course_name, key, review.model_dump())
+    saved = await reviews_db.upsert_review(user_id, review.course_name, key, review.model_dump())
+    await xp.on_action(user_id, 'review_saved', course_key=key)
+    return saved
 
 
 @router.delete("/{review_id}", status_code=status.HTTP_204_NO_CONTENT)

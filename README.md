@@ -61,6 +61,7 @@ A photo of a receipt is turned into an editable draft in about one second on a r
 ### Security and privacy
 
 - JWT authentication; users can only read and change their own data (other users' records return 404, so ids are not revealed)
+- Browsers may call the API only from the app's own address (CORS, set with `CORS_ORIGINS` in `.env`); the login token travels in a header, never in a cookie
 - Rate limiting for login, registration, the AI assistant and receipt scanning
 - Database errors are mapped to safe messages; internals never reach the client
 - Receipt photos are re-encoded as JPEG, which removes EXIF metadata such as the phone's GPS location
@@ -76,7 +77,7 @@ A photo of a receipt is turned into an editable draft in about one second on a r
 
 ### Testing
 
-The backend has 215 test functions (349 test cases) covering the API, authorisation, validation, rate limits, safe error messages, course reviews and their moderation, the Opintopolku and mooc.fi course lists, their caching and request limits, graduation progress, the curriculum page import, the database migration runner, the AI assistant's topic check and calendar suggestions, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker.
+The backend has 220 test functions (358 test cases) covering the API, authorisation, CORS, validation, rate limits, safe error messages, course reviews and their moderation, the Opintopolku and mooc.fi course lists, their caching and request limits, graduation progress, the curriculum page import, the database migration runner, the AI assistant's topic check and calendar suggestions, the receipt parser and image handling. The database, Ollama and the Koski API are replaced with fakes, so the tests run without Docker.
 
 The frontend has 35 unit tests (Vitest and React Testing Library) covering the assistant's add, move and delete confirmations, translations and number formats, API error messages in Finnish, the date, credit and money helpers, the graduation progress panel and the curriculum import.
 
@@ -235,12 +236,23 @@ eduquest/
 
 ## Roadmap
 
-- AI assistant: answers grounded in the student's records and calendar, course summaries, and elective recommendations from the Find electives data and course reviews
-- Achievement for reviewing courses
-- Budget analytics by category and store, and price history per product
-- Skill tree linked to actual courses
-- Course list import from a file
-- Frontend tests
+### Next
+
+| Area | Plan | Why |
+|---|---|---|
+| Skill tree ([#39](https://github.com/NikoKulkula/eduquest/issues/39)) | Completed courses level up the skills they teach (a database course raises SQL) | Skills now unlock from total credits only, so they say little about what the student actually knows |
+| AI assistant ([#40](https://github.com/NikoKulkula/eduquest/issues/40)) | Recommend electives from the Find electives list and course reviews that match the student's interests | Students ask what to take next; the assistant can only point them to the study guide today |
+| AI assistant ([#41](https://github.com/NikoKulkula/eduquest/issues/41)) | Remember what the student asks it to ("remember that I study in the evenings") across sessions | The model forgets everything when the tab closes |
+| Testing ([#43](https://github.com/NikoKulkula/eduquest/issues/43)) | End-to-end tests in a real browser (Playwright): log in, add and move a calendar entry, import a curriculum | Unit tests don't catch a broken page or a frontend and API that disagree |
+
+### Later
+
+| Area | Plan |
+|---|---|
+| Deployment | A public demo with example data, so the app can be tried without Docker |
+| Budget | Spending by category and store, and price history per product from scanned receipts |
+| AI assistant | Course descriptions from the curriculum, so it can tell what a course is about |
+| Reviews | An achievement for reviewing courses, to get more reviews written |
 
 ## Credits
 

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 
 from API.auth import get_current_user_id
-from modules import calendar_db
+from modules import calendar_db, xp
 
 router = APIRouter(prefix="/calendar/events", tags=["calendar"])
 
@@ -40,7 +40,9 @@ async def list_events(
 
 @router.post("", response_model=EventOut, status_code=status.HTTP_201_CREATED)
 async def create_event(event: EventIn, user_id: int = Depends(get_current_user_id)):
-    return await calendar_db.create_event(user_id, event.model_dump())
+    created = await calendar_db.create_event(user_id, event.model_dump())
+    await xp.on_action(user_id, 'event_created', event_date=event.event_date)
+    return created
 
 
 @router.put("/{event_id}", response_model=EventOut)
@@ -49,6 +51,8 @@ async def update_event(event_id: int, event: EventIn, user_id: int = Depends(get
     if updated is None:
         # Same answer for "doesn't exist" and "not yours": don't reveal other users' ids
         raise HTTPException(status_code=404, detail="Event not found")
+    if event.completed:
+        await xp.on_action(user_id, 'event_completed', event_id=event_id)
     return updated
 
 

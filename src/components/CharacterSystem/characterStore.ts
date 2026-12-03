@@ -1,6 +1,5 @@
 import { create } from 'zustand';
-import { Brain, Code, Star, Trophy } from 'lucide-react';
-import { ReactElement, createElement } from 'react';
+import type { AchievementState, Quest, XpOverview, XpReward } from '../../services/xpApi';
 
 // Constants for leveling system
 const BASE_XP_PER_CREDIT = 20;
@@ -25,15 +24,11 @@ interface Character {
   requiredXP: number;
   title: string;
   totalCredits: number;
-  achievements: Achievement[];
-}
-
-interface Achievement {
-  name: string;
-  description: string;
-  completed: boolean;
-  icon: ReactElement;
-  unlockedAt: number;
+  achievements: AchievementState[];
+  quests: Quest[];
+  bonusDone: boolean;
+  streak: number;
+  recent: XpReward[];
 }
 
 interface Skill {
@@ -57,16 +52,12 @@ interface Skills {
 interface CharacterStore {
   character: Character;
   skills: Skills;
-  gainExperience: (credits: number) => void;
+  /** Credit XP (20 per credit) plus the server's XP ledger */
+  loadXp: (overview: XpOverview) => void;
   unlockSkill: (skillId: string) => void;
   levelUpSkill: (skillId: string) => void;
   calculateLevel: (totalXP: number) => { level: number; currentXP: number; requiredXP: number; title: string };
 }
-
-const createAchievementIcon = (Icon: typeof Brain | typeof Code | typeof Star | typeof Trophy, completed: boolean): ReactElement => 
-  createElement(Icon, {
-    className: `w-4 h-4 ${completed ? 'text-green-600 dark:text-green-400' : 'text-gray-600 dark:text-gray-400'}`
-  });
 
 const getTitle = (level: number): string => {
   const levels = Object.keys(TITLES).map(Number).sort((a, b) => b - a);
@@ -86,29 +77,11 @@ export const useCharacterStore = create<CharacterStore>((set, get) => ({
     requiredXP: BASE_XP_FOR_LEVEL,
     title: TITLES[1],
     totalCredits: 0,
-    achievements: [
-      {
-        name: "First Steps",
-        description: "Complete your first course",
-        completed: false,
-        icon: createAchievementIcon(Star, false),
-        unlockedAt: 1
-      },
-      {
-        name: "Knowledge Seeker",
-        description: "Earn 30 credits",
-        completed: false,
-        icon: createAchievementIcon(Trophy, false),
-        unlockedAt: 30
-      },
-      {
-        name: "Master Student",
-        description: "Reach level 10",
-        completed: false,
-        icon: createAchievementIcon(Brain, false),
-        unlockedAt: 10
-      }
-    ],
+    achievements: [],
+    quests: [],
+    bonusDone: false,
+    streak: 0,
+    recent: [],
   },
   skills: {
     programming: [
@@ -188,24 +161,9 @@ export const useCharacterStore = create<CharacterStore>((set, get) => ({
       title: getTitle(level)
     };
   },
-  gainExperience: (credits: number) => set((state) => {
-    const totalXP = credits * BASE_XP_PER_CREDIT;
+  loadXp: (overview: XpOverview) => set((state) => {
+    const totalXP = overview.credits * BASE_XP_PER_CREDIT + overview.ledger_xp;
     const { level, currentXP, requiredXP, title } = get().calculateLevel(totalXP);
-    
-    // Update achievements
-    const achievements = state.character.achievements.map(achievement => {
-      if (!achievement.completed) {
-        if (
-          (achievement.name === "First Steps" && credits > 0) ||
-          (achievement.name === "Knowledge Seeker" && credits >= 30) ||
-          (achievement.name === "Master Student" && level >= 10)
-        ) {
-          return { ...achievement, completed: true };
-        }
-      }
-      return achievement;
-    });
-
     return {
       character: {
         ...state.character,
@@ -213,8 +171,12 @@ export const useCharacterStore = create<CharacterStore>((set, get) => ({
         currentXP,
         requiredXP,
         title,
-        totalCredits: credits,
-        achievements
+        totalCredits: overview.credits,
+        achievements: overview.achievements,
+        quests: overview.quests,
+        bonusDone: overview.bonus_done,
+        streak: overview.streak,
+        recent: overview.recent,
       }
     };
   }),
