@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Shield, Code, Database, Network, Lock, GraduationCap, Calendar, School, BookOpen, Star, Award, PenLine } from 'lucide-react';
+import { Shield, Code, Database, Network, Lock, GraduationCap, Calendar, School, BookOpen, Star, Award, PenLine, Trophy, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useCharacterStore } from './characterStore';
 import { useAuthStore } from '../../store/authStore';
@@ -10,6 +10,8 @@ import api from '../../services/api';
 import { useReviews } from '../../hooks/useReviews';
 import { courseKey } from '../../services/reviewsApi';
 import { MessageKey, useT } from '../../i18n';
+import { xpApi } from '../../services/xpApi';
+import TodayCard from './TodayCard';
 
 /** Store texts are English; known ones have translations (unknown ones are shown as they are) */
 const known = (key: string, t: (k: MessageKey) => string, fallback: string) => {
@@ -25,7 +27,7 @@ interface CompletedCourse {
 }
 
 const CharacterProfile = () => {
-  const { character, skills, gainExperience } = useCharacterStore();
+  const { character, skills, loadXp } = useCharacterStore();
   const { user } = useAuthStore();
   const [completedCourses, setCompletedCourses] = useState<CompletedCourse[]>([]);
   const [loading, setLoading] = useState(false);
@@ -41,10 +43,6 @@ const CharacterProfile = () => {
         const response = await api.get(`/users/${user.id}/completed-courses`);
         const courses: CompletedCourse[] = response.data;
         setCompletedCourses(courses);
-
-        // Calculate total ECTS and update experience
-        const totalEcts = courses.reduce((sum: number, course: CompletedCourse) => sum + course.credits, 0);
-        gainExperience(totalEcts);
       } catch (error) {
         console.error('Failed to fetch completed courses:', error);
       } finally {
@@ -53,11 +51,13 @@ const CharacterProfile = () => {
     };
 
     fetchCompletedCourses();
-  }, [user?.id, gainExperience]);
+    // Opening the page also grants the daily login quest
+    xpApi.get().then(loadXp).catch((error) => console.error('Failed to load XP:', error));
+  }, [user?.id, loadXp]);
 
   const totalEcts = completedCourses.reduce((sum: number, course: CompletedCourse) => sum + course.credits, 0);
   const reviewedCount = completedCourses.filter((c) => mine[courseKey(c.course_name)]).length;
-  const unlockedAchievements = character.achievements.filter((a) => a.completed).length;
+  const unlockedAchievements = character.achievements.filter((a) => a.done).length;
 
   const stats = [
     { icon: GraduationCap, label: t('character.credits'), value: t('common.ects', { n: totalEcts }) },
@@ -153,6 +153,8 @@ const CharacterProfile = () => {
 
         {/* Skills and achievements */}
         <div className="space-y-6 lg:col-span-3">
+          <TodayCard quests={character.quests} streak={character.streak} bonusDone={character.bonusDone} />
+
           <section className="card">
             <h3 className="card-title mb-4">{t('character.skillTrees')}</h3>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -168,24 +170,46 @@ const CharacterProfile = () => {
             <ul className="grid gap-3 sm:grid-cols-2">
               {character.achievements.map((a) => (
                 <li
-                  key={a.name}
-                  className={`flex items-center gap-3 rounded-xl border p-3 ${a.completed
+                  key={a.id}
+                  className={`flex items-center gap-3 rounded-xl border p-3 ${a.done
                     ? 'border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10'
                     : 'border-gray-200 opacity-60 dark:border-gray-800'}`}
                 >
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${a.completed
-                    ? 'bg-amber-400 text-amber-950 [&_svg]:!text-amber-950'
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${a.done
+                    ? 'bg-amber-400 text-amber-950'
                     : 'bg-gray-100 text-gray-400 dark:bg-gray-800'}`}>
-                    {a.completed ? a.icon : <Lock className="h-4 w-4" />}
+                    {a.done ? <Trophy className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
                   </span>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{known(`character.ach.${a.name}`, t, a.name)}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{known(`character.ach.${a.name}.desc`, t, a.description)}</p>
+                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t(`character.ach.${a.id}` as MessageKey)}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{t(`character.ach.${a.id}.desc` as MessageKey)}</p>
                   </div>
-                  <span className="sr-only">{a.completed ? t('character.unlocked') : t('character.locked')}</span>
+                  <span className="sr-only">{a.done ? t('character.unlocked') : t('character.locked')}</span>
                 </li>
               ))}
             </ul>
+          </section>
+
+          <section className="card">
+            <h3 className="card-title mb-4">{t('character.recentXp')}</h3>
+            {character.recent.length > 0 ? (
+              <ul className="space-y-1.5">
+                {character.recent.map((r) => (
+                  <li key={r.source_key} className="flex items-center justify-between gap-3 text-sm">
+                    <span className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
+                      <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                      {r.source === 'quest'
+                        ? t(`character.quest.${r.source_key.split(':')[2]}` as MessageKey)
+                        : t(`character.source.${r.source}` as MessageKey)}
+                      <span className="text-xs text-gray-400">{formatDate(r.created_at)}</span>
+                    </span>
+                    <span className="font-medium tabular-nums text-indigo-600 dark:text-indigo-300">+{r.xp} XP</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-gray-500 dark:text-gray-400">{t('character.noRecentXp')}</p>
+            )}
           </section>
         </div>
       </div>
