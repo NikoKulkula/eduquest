@@ -142,6 +142,17 @@ CREATE TABLE IF NOT EXISTS course_review_reports (
     PRIMARY KEY (review_id, user_id)
 );
 
+-- XP ledger: one row per earned reward (see migrations/009)
+CREATE TABLE IF NOT EXISTS xp_events (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    source TEXT NOT NULL,
+    source_key TEXT NOT NULL,
+    xp INTEGER NOT NULL CHECK (xp >= 0),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, source_key)
+);
+
 -- Function to update the updated_at timestamp
 CREATE OR REPLACE FUNCTION update_updated_at_column()
 RETURNS TRIGGER AS $$
