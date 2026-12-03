@@ -8,7 +8,7 @@ from datetime import timedelta
 
 from modules import xp_db
 from modules.xp_rules import (
-    DAILY_LOGIN, LOGIN_XP, QUESTS, XP_PER_CREDIT, achievements, draw_quests, level_of, streak, today,
+    DAILY_LOGIN, LOGIN_XP, QUEST_BONUS_XP, QUESTS, REVIEW_XP, XP_PER_CREDIT, achievements, draw_quests, level_of, streak, today,
 )
 
 logger = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ async def overview(user_id: int) -> dict:
     day = today()
     await xp_db.grant(user_id, 'quest', quest_key(day, DAILY_LOGIN), LOGIN_XP)
 
-    drawn = draw_quests(user_id, day, await xp_db.can_review(user_id))
+    drawn = draw_quests(user_id, day, await xp_db.can_review(user_id, day))
     done = await xp_db.quests_done(user_id, day)
     stats = await xp_db.stats(user_id)
     ledger_xp = await xp_db.ledger_sum(user_id)
@@ -41,3 +41,46 @@ async def overview(user_id: int) -> dict:
         'recent': await xp_db.recent(user_id),
         'achievements': achievements({**stats, 'level': level, 'streak': current_streak}),
     }
+
+
+async def _grant_quest(user_id: int, day, quest_id: str, drawn: list[str], granted: list[dict]) -> None:
+    if quest_id in drawn and await xp_db.grant(user_id, 'quest', quest_key(day, quest_id), QUEST_XP[quest_id]):
+        granted.append({'source_key': quest_key(day, quest_id), 'xp': QUEST_XP[quest_id]})
+
+
+async def on_action(user_id: int, action: str, **ctx) -> list[dict]:
+    """Grants the XP an action earns. Never raises: a broken XP write must not fail the action.
+
+    Actions: 'event_created' (event_date), 'event_completed' (event_id), 'receipt_created',
+    'review_saved' (course_key). Returns the newly granted rewards.
+    """
+    try:
+        day = today()
+        drawn = draw_quests(user_id, day, await xp_db.can_review(user_id, day))
+        granted: list[dict] = []
+
+        if action == 'event_created':
+            await _grant_quest(user_id, day, 'add_event', drawn, granted)
+            if ctx.get('event_date') == day + timedelta(days=1):
+                await _grant_quest(user_id, day, 'plan_tomorrow', drawn, granted)
+        elif action == 'event_completed':
+            # 0-XP row: counts completions per day, once per event however often it is toggled
+            await xp_db.grant(user_id, 'event_done', f"event_done:{day.isoformat()}:{ctx['event_id']}", 0)
+            await _grant_quest(user_id, day, 'complete_event', drawn, granted)
+            if await xp_db.events_completed_on(user_id, day) >= 3:
+                await _grant_quest(user_id, day, 'complete_3_events', drawn, granted)
+        elif action == 'receipt_created':
+            await _grant_quest(user_id, day, 'add_receipt', drawn, granted)
+        elif action == 'review_saved':
+            key = f"review:{ctx['course_key']}"
+            if await xp_db.grant(user_id, 'review', key, REVIEW_XP):
+                granted.append({'source_key': key, 'xp': REVIEW_XP})
+            await _grant_quest(user_id, day, 'write_review', drawn, granted)
+
+        if granted and set(drawn) <= await xp_db.quests_done(user_id, day):
+            if await xp_db.grant(user_id, 'quest_bonus', quest_key(day, 'bonus'), QUEST_BONUS_XP):
+                granted.append({'source_key': quest_key(day, 'bonus'), 'xp': QUEST_BONUS_XP})
+        return granted
+    except Exception:
+        logger.exception("Granting XP for %s failed", action)
+        return []

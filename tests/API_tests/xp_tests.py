@@ -1,4 +1,5 @@
 """XP API tests. The ledger database is faked in memory."""
+import asyncio
 import os
 from datetime import date
 
@@ -49,7 +50,7 @@ def ledger(monkeypatch):
     async def stats(_user_id):
         return {'credits': 0.0, 'receipts': 0, 'reviews': 0, 'events': 0}
 
-    async def can_review(_user_id):
+    async def can_review(_user_id, _day):
         return True
 
     for name, fn in [('grant', grant), ('quests_done', quests_done), ('events_completed_on', events_completed_on),
@@ -74,3 +75,82 @@ def test_overview_grants_login_once(ledger):
     assert [q['id'] for q in body['quests']][0] == 'daily_login'
     assert body['quests'][0]['done'] is True and len(body['quests']) == 4
     assert body['streak'] == 1
+
+
+@pytest.fixture
+def drawn(monkeypatch, ledger):
+    """Today's quests are fixed so the tests know which actions pay."""
+    quests = ['daily_login', 'add_event', 'complete_3_events', 'write_review']
+    monkeypatch.setattr(xp, 'draw_quests', lambda *_: quests)
+    return ledger
+
+
+@pytest.fixture
+def fake_calendar(monkeypatch):
+    from modules import calendar_db
+
+    async def create(user_id, event):
+        return {**event, 'id': 1}
+
+    async def update(user_id, event_id, event):
+        return {**event, 'id': event_id}
+
+    monkeypatch.setattr(calendar_db, 'create_event', create)
+    monkeypatch.setattr(calendar_db, 'update_event', update)
+
+
+EVENT = {'title': 'Tentti', 'event_date': '2026-12-10', 'event_type': 'exam'}
+
+
+def test_event_created_twice_grants_quest_once(drawn, fake_calendar):
+    for _ in range(2):
+        assert client.post('/calendar/events', json=EVENT, headers=auth(7)).status_code == 201
+    assert drawn == {(7, 'quest:2026-12-03:add_event'): 10}
+
+
+def test_complete_toggle_does_not_regrant(drawn, fake_calendar):
+    for done in (True, False, True):
+        client.put('/calendar/events/5', json={**EVENT, 'completed': done}, headers=auth(7))
+    assert drawn == {(7, 'event_done:2026-12-03:5'): 0}
+
+
+def test_three_completed_events_grant_quest(drawn, fake_calendar):
+    for event_id in (1, 2, 3):
+        client.put(f'/calendar/events/{event_id}', json={**EVENT, 'completed': True}, headers=auth(7))
+    assert drawn[(7, 'quest:2026-12-03:complete_3_events')] == 25
+
+
+def test_quest_not_drawn_today_pays_nothing(drawn, monkeypatch):
+    from modules import budget_db
+
+    async def create(user_id, data):
+        return {'id': 1}
+
+    monkeypatch.setattr(budget_db, 'create_receipt', create)
+    assert asyncio.run(xp.on_action(7, 'receipt_created')) == []
+    assert drawn == {}
+
+
+def test_xp_failure_does_not_break_calendar_create(monkeypatch, fake_calendar):
+    async def broken(*_args):
+        raise RuntimeError('database down')
+
+    monkeypatch.setattr(xp.xp_db, 'can_review', broken)
+    assert client.post('/calendar/events', json=EVENT, headers=auth(7)).status_code == 201
+
+
+def test_review_grants_30_once(drawn):
+    for _ in range(2):
+        asyncio.run(xp.on_action(7, 'review_saved', course_key='ohjelmointi 1'))
+    assert drawn[(7, 'review:ohjelmointi 1')] == 30
+    assert drawn[(7, 'quest:2026-12-03:write_review')] == 15
+
+
+def test_bonus_after_all_quests(drawn, fake_calendar):
+    asyncio.run(xp.overview(7))  # daily login
+    asyncio.run(xp.on_action(7, 'review_saved', course_key='a'))
+    client.post('/calendar/events', json=EVENT, headers=auth(7))
+    assert (7, 'quest:2026-12-03:bonus') not in drawn
+    for event_id in (1, 2, 3):
+        client.put(f'/calendar/events/{event_id}', json={**EVENT, 'completed': True}, headers=auth(7))
+    assert drawn[(7, 'quest:2026-12-03:bonus')] == 20

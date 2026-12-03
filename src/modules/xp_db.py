@@ -111,8 +111,11 @@ async def stats(user_id: int) -> dict:
         await conn.close()
 
 
-async def can_review(user_id: int) -> bool:
-    """Whether the user has a completed course they haven't reviewed yet."""
+async def can_review(user_id: int, day: date) -> bool:
+    """Whether the user had a completed course without a review when the day began.
+
+    Reviews written today don't count, so writing one doesn't change today's quest draw.
+    """
     conn = await get_connect()
     try:
         return await conn.fetchval(
@@ -121,11 +124,12 @@ async def can_review(user_id: int) -> bool:
               SELECT 1 FROM completed_courses c
               WHERE c.user_id = $1 AND NOT EXISTS (
                 SELECT 1 FROM course_reviews r
-                WHERE r.user_id = $1 AND r.course_key = {SQL_COURSE_KEY.replace('course_name', 'c.course_name')}
+                WHERE r.user_id = $1 AND {HELSINKI_DAY.replace('created_at', 'r.created_at')} < $2
+                  AND r.course_key = {SQL_COURSE_KEY.replace('course_name', 'c.course_name')}
               )
             )
             """,
-            user_id,
+            user_id, day,
         )
     finally:
         await conn.close()
